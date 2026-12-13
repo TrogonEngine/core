@@ -6,6 +6,6 @@ const MethodSimFarm = "sim.farm"
 // farmMethods are listed by [Methods].
 func farmMethods() []MethodInfo {
 	return []MethodInfo{
-		{MethodSimFarm, AccessRead, false, "Run one scenario (saved name or inline) over many seeds in parallel worker processes; per-seed cases in seed order, at most max_farm_seeds."},
+		{MethodSimFarm, AccessRead, false, "Run one scenario (saved name or inline) over many seeds in parallel worker processes; per-seed cases in seed order. At most max_farm_seeds; each seed is charged its ticks."},
 	}
 }
