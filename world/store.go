@@ -59,7 +59,16 @@ type Store struct {
 	slots   []slot // ascending component ID
 	scratch []ecs.ID
 	index   map[uuid.UUID]ecs.Entity
-	sorted  []entry      // ascending stable ID
+	// sorted is every entity in ascending stable-ID order, once settled.
+	// Spawns and destroys only record what changed, and the next read of
+	// the order (Len, At, a hierarchy rebuild) settles it in one pass, so
+	// a tick of churn costs O(n + k log k) instead of a memmove of the
+	// whole list per change. Between settles, sorted may hold holes (the
+	// zero entity, for destroyed entries) and added the spawns that did
+	// not sort after its end, in spawn order.
+	sorted  []entry
+	added   []entry
+	holes   int
 	handles []ecs.Entity // current Ark entity by Ark ID, to check handles
 	spawns  uint64
 	changes uint64 // see Changes
@@ -159,8 +168,14 @@ func (s *Store) Spawn(id uuid.UUID) (world.Entity, error) {
 	}
 	a := s.base.NewEntity(&stableID{id: id}, &revision{})
 	s.index[id] = a
-	i, _ := slices.BinarySearchFunc(s.sorted, id, func(en entry, id uuid.UUID) int { return en.id.Compare(id) })
-	s.sorted = slices.Insert(s.sorted, i, entry{id: id, e: a})
+	if n := len(s.sorted); len(s.added) == 0 && (n == 0 || s.sorted[n-1].id.Compare(id) < 0) {
+		s.sorted = append(s.sorted, entry{id: id, e: a}) // in order: no settle needed
+	} else {
+		if len(s.added) >= max(64, len(s.sorted)) {
+			s.settle() // bound the pending list; amortized O(log k) a spawn
+		}
+		s.added = append(s.added, entry{id: id, e: a})
+	}
 	for int(a.ID()) >= len(s.handles) {
 		s.handles = append(s.handles, ecs.Entity{})
 	}
@@ -177,8 +192,16 @@ func (s *Store) Destroy(e world.Entity) error {
 	}
 	id := s.ids.Get(a).id
 	delete(s.index, id)
-	i, _ := slices.BinarySearchFunc(s.sorted, id, func(en entry, id uuid.UUID) int { return en.id.Compare(id) })
-	s.sorted = slices.Delete(s.sorted, i, i+1)
+	// An entry in sorted becomes a hole (the last is dropped at once); one
+	// in added is dropped at the settle, which keeps only live entities.
+	if i, found := slices.BinarySearchFunc(s.sorted, id, func(en entry, id uuid.UUID) int { return en.id.Compare(id) }); found && s.sorted[i].e == a {
+		if i == len(s.sorted)-1 {
+			s.sorted = s.sorted[:i]
+		} else {
+			s.sorted[i].e = ecs.Entity{}
+			s.holes++
+		}
+	}
 	if s.hier.xf.Has(a) {
 		s.hier.dirty = true
 	}
@@ -211,10 +234,61 @@ func (s *Store) ID(e world.Entity) uuid.UUID {
 }
 
 // Len implements world.Store.
-func (s *Store) Len() int { return len(s.sorted) }
+func (s *Store) Len() int {
+	s.settle()
+	return len(s.sorted)
+}
 
 // At implements world.Store.
-func (s *Store) At(i int) world.Entity { return handle(s.sorted[i].e) }
+func (s *Store) At(i int) world.Entity {
+	s.settle()
+	return handle(s.sorted[i].e)
+}
+
+// settle brings sorted up to date with the spawns and destroys since the
+// last settle: it closes the holes, sorts the live new entries and merges
+// them in. It allocates only when sorted grows. Like every Store method it
+// runs on the goroutine that drives the App.
+func (s *Store) settle() {
+	if s.holes == 0 && len(s.added) == 0 {
+		return
+	}
+	if s.holes > 0 {
+		k := 0
+		for _, en := range s.sorted {
+			if en.e != (ecs.Entity{}) {
+				s.sorted[k] = en
+				k++
+			}
+		}
+		s.sorted = s.sorted[:k]
+		s.holes = 0
+	}
+	if len(s.added) == 0 {
+		return
+	}
+	// Spawned and destroyed since the last settle: not alive any more.
+	add := s.added[:0]
+	for _, en := range s.added {
+		if s.w.Alive(en.e) {
+			add = append(add, en)
+		}
+	}
+	s.added = s.added[:0]
+	slices.SortFunc(add, func(a, b entry) int { return a.id.Compare(b.id) })
+	// Merge from the back, in place: stable IDs are unique among the living.
+	i, j := len(s.sorted)-1, len(add)-1
+	s.sorted = slices.Grow(s.sorted, len(add))[:len(s.sorted)+len(add)]
+	for k := len(s.sorted) - 1; j >= 0; k-- {
+		if i >= 0 && s.sorted[i].id.Compare(add[j].id) > 0 {
+			s.sorted[k] = s.sorted[i]
+			i--
+		} else {
+			s.sorted[k] = add[j]
+			j--
+		}
+	}
+}
 
 // Revision implements world.Store.
 func (s *Store) Revision(e world.Entity) uint64 {
@@ -565,6 +639,7 @@ func (h *hierarchy) rebuild(s *Store) {
 	}
 	h.dirty = false
 	h.nodes = h.nodes[:0]
+	s.settle()
 	h.at = slices.Grow(h.at[:0], len(s.handles))[:len(s.handles)]
 	for i := range h.at {
 		h.at[i] = -1
