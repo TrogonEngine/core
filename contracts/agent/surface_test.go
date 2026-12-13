@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -267,6 +268,8 @@ func compare(old, cur surface) (broken, added []string) {
 			switch v, ok := c[k]; {
 			case !ok:
 				broken = append(broken, fmt.Sprintf("%s %s was removed (was %s)", what, k, o[k]))
+			case v != o[k] && what == "constant" && schemaGrew(o[k], v):
+				added = append(added, fmt.Sprintf("%s %s gained optional schema properties", what, k))
 			case v != o[k]:
 				broken = append(broken, fmt.Sprintf("%s %s changed from %s to %s", what, k, o[k], v))
 			}
@@ -292,6 +295,42 @@ func compare(old, cur surface) (broken, added []string) {
 		}
 	}
 	return broken, added
+}
+
+// schemaGrew reports whether a constant holding a JSON schema changed
+// only by gaining entries in "properties" objects: new optional
+// parameters, which a client that never sends them does not notice. Any
+// other difference (a value, a required list, a new keyword) is a change.
+func schemaGrew(oldLit, curLit string) bool {
+	o, err1 := strconv.Unquote(oldLit)
+	c, err2 := strconv.Unquote(curLit)
+	var ov, cv any
+	if err1 != nil || err2 != nil || json.Unmarshal([]byte(o), &ov) != nil || json.Unmarshal([]byte(c), &cv) != nil {
+		return false
+	}
+	var grew func(o, c any, inProperties bool) bool
+	grew = func(o, c any, inProperties bool) bool {
+		om, ok1 := o.(map[string]any)
+		cm, ok2 := c.(map[string]any)
+		if !ok1 || !ok2 {
+			return reflect.DeepEqual(o, c)
+		}
+		for k, ov := range om {
+			cv, ok := cm[k]
+			if !ok || !grew(ov, cv, k == "properties" && !inProperties) {
+				return false
+			}
+		}
+		if !inProperties {
+			for k := range cm {
+				if _, ok := om[k]; !ok {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return grew(ov, cv, false)
 }
 
 func TestAPISurface(t *testing.T) {
@@ -343,7 +382,7 @@ func TestAPISurface(t *testing.T) {
 func TestAPISurfaceRules(t *testing.T) {
 	base := surface{APIVersion: "0.1.0",
 		Methods:   map[string]string{"a.b": "access=1 mutates=false"},
-		Constants: map[string]string{"OpX": `"x"`},
+		Constants: map[string]string{"OpX": `"x"`, "S": "`{\"properties\":{\"a\":{}}}`"},
 		Types:     map[string]map[string]string{"T": {"f": "int", "g": "string,omitempty"}}}
 	clone := func(edit func(*surface)) surface {
 		b, _ := json.Marshal(base)
@@ -365,6 +404,9 @@ func TestAPISurfaceRules(t *testing.T) {
 		{"field retyped", clone(func(s *surface) { s.Types["T"]["f"] = "int64" }), 1, 0, true},
 		{"omitempty added", clone(func(s *surface) { s.Types["T"]["f"] = "int,omitempty" }), 1, 0, true},
 		{"constant changed", clone(func(s *surface) { s.Constants["OpX"] = `"y"` }), 1, 0, true},
+		{"schema property added", clone(func(s *surface) { s.Constants["S"] = "`{\"properties\":{\"a\":{},\"b\":{}}}`" }), 0, 1, false},
+		{"schema keyword added", clone(func(s *surface) { s.Constants["S"] = "`{\"properties\":{\"a\":{}},\"required\":[\"a\"]}`" }), 1, 0, true},
+		{"schema property changed", clone(func(s *surface) { s.Constants["S"] = "`{\"properties\":{\"a\":{\"type\":\"x\"}}}`" }), 1, 0, true},
 		{"type removed", clone(func(s *surface) { delete(s.Types, "T") }), 1, 0, true},
 		{"field added", clone(func(s *surface) { s.Types["T"]["h"] = "bool" }), 0, 1, false},
 		{"type and method added", clone(func(s *surface) { s.Types["U"] = map[string]string{}; s.Methods["a.c"] = "x" }), 0, 2, false},
