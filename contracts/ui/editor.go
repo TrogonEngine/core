@@ -230,6 +230,11 @@ type FieldPanel struct {
 	CanScrub               bool
 	Editing                bool
 	Message, Doc           string
+	// Preedit is the byte range of an input method composition within the
+	// edited value, drawn underlined; empty when not composing. NoCaret
+	// hides the caret when the input method shows none.
+	Preedit [2]int
+	NoCaret bool
 }
 
 const FieldTop = 64

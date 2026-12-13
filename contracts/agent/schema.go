@@ -17,6 +17,7 @@ const CommandsSchema = `{
     "label": {"type": "string", "maxLength": 200},
     "dry_run": {"type": "boolean"},
     "idempotency_key": {"type": "string", "maxLength": 200},
+    "plan_token": {"type": "string", "maxLength": 64, "description": "from a dry run of the same batch; needed to delete more than 50 entities"},
     "preconditions": {
       "type": "array",
       "items": {
@@ -104,6 +105,7 @@ const CommandsSchemaWithInstances = `{
     "label": {"type": "string", "maxLength": 200},
     "dry_run": {"type": "boolean"},
     "idempotency_key": {"type": "string", "maxLength": 200},
+    "plan_token": {"type": "string", "maxLength": 64, "description": "from a dry run of the same batch; needed to delete more than 50 entities"},
     "preconditions": {
       "type": "array",
       "items": {

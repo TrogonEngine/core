@@ -78,6 +78,14 @@ type WorldConfig struct {
 	// [DefaultStateHashInterval]; a negative value turns automatic hashes
 	// off. [World.StateHash] hashes on demand either way.
 	StateHashInterval int
+	// StepOnly makes a play world tick only when asked: it skips the App's
+	// free ticks and runs one tick of its own for each tick requested with
+	// [World.RequestTicks]. It counts its own ticks ([World.Tick]), which
+	// its state hash, its random numbers and its command batches use, so
+	// the same batches and inputs between the same steps give the same
+	// hash however the App's clock runs. An agent's workspace in the live
+	// editor is step-only (blueprint §10).
+	StepOnly bool
 }
 
 // WorldHooks is a plugin's world factory (blueprint §7): how it sets up and
@@ -150,7 +158,62 @@ type World struct {
 	hashFns     []func(StateHashRecord)
 	lastHash    StateHashRecord
 	hashed      bool
+
+	// Step-only worlds (WorldConfig.StepOnly).
+	stepOnly bool
+	tick     uint64 // its own tick
+	pending  int    // requested ticks not yet run
+	stepping bool   // it takes part in the App's current tick
 }
+
+// StepOnly reports whether the world ticks only when asked; see
+// [WorldConfig.StepOnly].
+func (w *World) StepOnly() bool { return w.stepOnly }
+
+// Tick returns the world's tick: its own for a step-only world, the App
+// clock's otherwise.
+func (w *World) Tick() uint64 {
+	if w.stepOnly {
+		return w.tick
+	}
+	return w.app.frame.clock.tick
+}
+
+// RequestTicks asks for n more ticks of a step-only world. They run one
+// per App tick, from the next one; while the App's clock is paused they
+// are requested from it too ([Clock.RequestTicks]), so they run anyway.
+func (w *World) RequestTicks(n int) error {
+	if !w.stepOnly {
+		return Codef(CodeInvalid, "world %q is not step-only; request ticks from the App's clock", w.name)
+	}
+	if n < 0 {
+		return Codef(CodeInvalid, "a negative tick request (%d)", n)
+	}
+	w.pending += n
+	if c := &w.app.frame.clock; c.paused {
+		c.RequestTicks(n)
+	}
+	return nil
+}
+
+// PendingTicks returns the requested ticks of a step-only world that have
+// not run yet.
+func (w *World) PendingTicks() int { return w.pending }
+
+// SetTick sets a step-only world's tick and drops its pending ticks, as a
+// restore of one of its snapshots does. The App's clock is not touched.
+func (w *World) SetTick(tick uint64) error {
+	if !w.stepOnly {
+		return Codef(CodeInvalid, "world %q is not step-only; restore the App's clock instead", w.name)
+	}
+	w.tick, w.pending = tick, 0
+	return nil
+}
+
+// Ticking reports whether the world takes part in the App's current tick:
+// every play world does, except a step-only one with no tick requested.
+// FixedUpdate systems that run per world skip a world that is not.
+func (w *World) Ticking() bool { return w.mode == WorldPlay && (!w.stepOnly || w.stepping) }
 
 // Name returns the world's name.
 func (w *World) Name() string { return w.name }
@@ -168,7 +231,11 @@ func (w *World) Seed() uint64 { return w.seed }
 // entity always give the same numbers, however the schedule or the entity
 // storage are laid out.
 func (w *World) Rand(c *SystemCtx, entity uuid.UUID) Rand {
-	return NewRand(w.seed, c.Time().Tick, c.key, entity)
+	tick := c.Time().Tick
+	if w.stepOnly {
+		tick = w.tick
+	}
+	return NewRand(w.seed, tick, c.key, entity)
 }
 
 // App returns the App the world belongs to.
@@ -330,7 +397,7 @@ func (w *World) AddStateHashSource(name string, fn func(*StateHasher)) error {
 func (w *World) StateHash() uint64 {
 	w.hasher = NewStateHasher(0)
 	h := &w.hasher
-	h.Uint64(w.app.frame.clock.tick)
+	h.Uint64(w.Tick())
 	h.Uint64(w.seed)
 	for i := range w.hashSources {
 		s := &w.hashSources[i]
@@ -408,10 +475,13 @@ func (a *App) CreateWorld(cfg WorldConfig) (*World, error) {
 	if cfg.Mode == 0 || cfg.Mode >= worldModeCount {
 		return nil, fmt.Errorf("%w: world %q has invalid mode %s", ErrWorld, cfg.Name, cfg.Mode)
 	}
+	if cfg.StepOnly && cfg.Mode != WorldPlay {
+		return nil, fmt.Errorf("%w: world %q: only a play world can be step-only", ErrWorld, cfg.Name)
+	}
 	if _, ok := a.World(cfg.Name); ok {
 		return nil, fmt.Errorf("%w: a world named %q already exists", ErrWorld, cfg.Name)
 	}
-	w := &World{app: a, name: cfg.Name, mode: cfg.Mode, seed: cfg.Seed, alive: true}
+	w := &World{app: a, name: cfg.Name, mode: cfg.Mode, seed: cfg.Seed, alive: true, stepOnly: cfg.StepOnly}
 	w.bus.world = w
 	w.SetStateHashInterval(cfg.StateHashInterval)
 	for i, h := range a.sim.hooks {
@@ -512,18 +582,33 @@ func (a *App) Worlds() []*World { return slices.Clone(a.sim.worlds) }
 func (a *App) tickBegin() {
 	tick := a.frame.clock.tick
 	for _, w := range a.sim.worlds {
-		if w.mode == WorldPlay {
-			w.bus.drain(tick, false)
+		if w.mode != WorldPlay {
+			continue
 		}
+		if w.stepOnly {
+			w.stepping = w.pending > 0
+			if !w.stepping {
+				continue
+			}
+			w.pending--
+			w.tick++
+			w.bus.drain(w.tick, false)
+			continue
+		}
+		w.bus.drain(tick, false)
 	}
 }
 
 // tickEnd runs at the end of every tick, after the FixedUpdate systems:
 // each play world takes its automatic state hash when the tick is due.
 func (a *App) tickEnd() {
-	tick := a.frame.clock.tick
 	for _, w := range a.sim.worlds {
-		if w.mode != WorldPlay || w.hashEvery == 0 || tick%uint64(w.hashEvery) != 0 {
+		if !w.Ticking() {
+			continue
+		}
+		w.stepping = false
+		tick := w.Tick()
+		if w.hashEvery == 0 || tick%uint64(w.hashEvery) != 0 {
 			continue
 		}
 		rec := StateHashRecord{Tick: tick, Hash: w.StateHash()}

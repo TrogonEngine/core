@@ -135,6 +135,12 @@ const (
 	// InputText carries one committed Unicode scalar in X. Every code point
 	// fits exactly in float32. Text never changes physical key state.
 	InputText
+	// InputCompose carries input method composition (preedit) on the
+	// keyboard: a [ComposeCode] in Code, with X and Y as that code
+	// describes. [ComposeEvents] builds the events for one preedit and
+	// [Composition] rebuilds it. Committed text follows a [ComposeEnd] as
+	// InputText. Composition never changes physical key state.
+	InputCompose
 )
 
 // String returns the kind's name as written in code, such as "InputPress".
@@ -158,6 +164,8 @@ func (k InputKind) String() string {
 		return "InputReset"
 	case InputText:
 		return "InputText"
+	case InputCompose:
+		return "InputCompose"
 	}
 	return fmt.Sprintf("InputKind(%d)", uint8(k))
 }
@@ -356,6 +364,8 @@ func (ev InputEvent) valid() bool {
 		return ev.Device == DeviceGamepad && ev.Code < GamepadAxes
 	case InputText:
 		return ev.Device == DeviceKeyboard && ev.X >= 0 && ev.X <= utf8.MaxRune && float32(rune(ev.X)) == ev.X && utf8.ValidRune(rune(ev.X))
+	case InputCompose:
+		return ev.Device == DeviceKeyboard && ev.composeValid()
 	case InputPointer, InputMotion, InputScroll, InputFocus, InputReset:
 		return true
 	}

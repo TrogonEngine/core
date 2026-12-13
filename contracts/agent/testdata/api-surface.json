@@ -6,13 +6,18 @@
     "assets.list": "access=7 mutates=false",
     "assets.move": "access=7 mutates=true",
     "cmd.batch": "access=4 mutates=true",
+    "doc.save": "access=4 mutates=true",
     "help.guide": "access=1 mutates=false",
+    "history.revert_session": "access=4 mutates=true",
+    "history.undo": "access=4 mutates=true",
     "logs.tail": "access=3 mutates=false",
     "schema.commands": "access=3 mutates=false",
     "schema.components": "access=3 mutates=false",
     "session.close": "access=2 mutates=false",
     "session.list": "access=3 mutates=false",
     "session.open": "access=1 mutates=false",
+    "session.resume": "access=1 mutates=false",
+    "sim.farm": "access=3 mutates=false",
     "sim.inject_input": "access=5 mutates=true",
     "sim.query": "access=5 mutates=false",
     "sim.reset": "access=5 mutates=true",
@@ -21,8 +26,14 @@
     "sim.snapshot": "access=5 mutates=false",
     "sim.state_hash": "access=5 mutates=false",
     "sim.step": "access=5 mutates=true",
+    "test.run": "access=3 mutates=false",
+    "test.save": "access=7 mutates=true",
     "viewport.capture": "access=6 mutates=false",
     "viewport.describe": "access=3 mutates=false",
+    "workspace.diff": "access=3 mutates=false",
+    "workspace.discard": "access=4 mutates=true",
+    "workspace.fork": "access=4 mutates=true",
+    "workspace.merge": "access=4 mutates=true",
     "world.create": "access=4 mutates=true",
     "world.destroy": "access=4 mutates=true",
     "world.diagnostics": "access=3 mutates=false",
@@ -52,18 +63,24 @@
     "DiagRehomed": "\"rehomed\"",
     "DiagShearResidual": "\"shear_residual\"",
     "JSONRPCVersion": "\"2.0\"",
+    "LeaseIdleSeconds": "600",
     "MethodAssetsDelete": "\"assets.delete\"",
     "MethodAssetsDuplicate": "\"assets.duplicate\"",
     "MethodAssetsList": "\"assets.list\"",
     "MethodAssetsMove": "\"assets.move\"",
     "MethodCmdBatch": "\"cmd.batch\"",
+    "MethodDocSave": "\"doc.save\"",
     "MethodHelpGuide": "\"help.guide\"",
+    "MethodHistoryRevertSession": "\"history.revert_session\"",
+    "MethodHistoryUndo": "\"history.undo\"",
     "MethodLogsTail": "\"logs.tail\"",
     "MethodSchemaCommands": "\"schema.commands\"",
     "MethodSchemaComponents": "\"schema.components\"",
     "MethodSessionClose": "\"session.close\"",
     "MethodSessionList": "\"session.list\"",
     "MethodSessionOpen": "\"session.open\"",
+    "MethodSessionResume": "\"session.resume\"",
+    "MethodSimFarm": "\"sim.farm\"",
     "MethodSimInjectInput": "\"sim.inject_input\"",
     "MethodSimQuery": "\"sim.query\"",
     "MethodSimReset": "\"sim.reset\"",
@@ -72,8 +89,14 @@
     "MethodSimSnapshot": "\"sim.snapshot\"",
     "MethodSimStateHash": "\"sim.state_hash\"",
     "MethodSimStep": "\"sim.step\"",
+    "MethodTestRun": "\"test.run\"",
+    "MethodTestSave": "\"test.save\"",
     "MethodViewportCapture": "\"viewport.capture\"",
     "MethodViewportDescribe": "\"viewport.describe\"",
+    "MethodWorkspaceDiff": "\"workspace.diff\"",
+    "MethodWorkspaceDiscard": "\"workspace.discard\"",
+    "MethodWorkspaceFork": "\"workspace.fork\"",
+    "MethodWorkspaceMerge": "\"workspace.merge\"",
     "MethodWorldCreate": "\"world.create\"",
     "MethodWorldDestroy": "\"world.destroy\"",
     "MethodWorldDiagnostics": "\"world.diagnostics\"",
@@ -96,6 +119,7 @@
     "PredLt": "\"lt\"",
     "PredMissing": "\"missing\"",
     "PredNe": "\"ne\"",
+    "ResumeGraceSeconds": "60",
     "ScopeBuild": "\"build\"",
     "ScopeCapture": "\"capture\"",
     "ScopeEditAll": "\"edit:*\"",
@@ -154,6 +178,7 @@
       "dry_run": "bool,omitempty",
       "idempotency_key": "string,omitempty",
       "label": "string,omitempty",
+      "plan_token": "string,omitempty",
       "preconditions": "[]agent.Precondition,omitempty",
       "world": "string"
     },
@@ -166,6 +191,7 @@
       "dry_run": "bool,omitempty",
       "ephemeral": "bool,omitempty",
       "fields": "int",
+      "plan_token": "string,omitempty",
       "replayed": "bool,omitempty",
       "spawned": "int",
       "tick": "uint64,omitempty",
@@ -246,6 +272,17 @@
       "resync_required": "bool,omitempty",
       "truncated": "bool,omitempty"
     },
+    "DocSaveParams": {
+      "hash": "string,omitempty",
+      "world": "string"
+    },
+    "DocSaveResult": {
+      "(Meta)": "embedded",
+      "bytes": "int",
+      "hash": "string",
+      "path": "string",
+      "world": "string"
+    },
     "DuplicateParams": {
       "asset": "uuid.UUID",
       "to": "string"
@@ -282,6 +319,10 @@
       "field": "string",
       "value": "jsontext.Value"
     },
+    "ForkParams": {
+      "workspace": "string",
+      "world": "string"
+    },
     "GuideParams": {},
     "GuideResult": {
       "(Meta)": "embedded",
@@ -289,6 +330,14 @@
       "guide_version": "string",
       "methods": "[]agent.MethodLine",
       "text": "string"
+    },
+    "HistoryResult": {
+      "conflicts": "[]uuid.UUID,omitempty",
+      "reverted": "int"
+    },
+    "HistoryUndoParams": {
+      "revision": "uint64",
+      "world": "string"
     },
     "InjectParams": {
       "events": "[]agent.InputEvent",
@@ -310,6 +359,7 @@
       "max_capture_height": "int",
       "max_capture_width": "int",
       "max_diff_changes": "int",
+      "max_farm_seeds": "int",
       "max_inject_events": "int",
       "max_log_records": "int",
       "max_play_worlds": "int",
@@ -342,6 +392,24 @@
       "records": "[]agent.LogRecord",
       "truncated": "bool,omitempty"
     },
+    "MergeConflict": {
+      "entity": "uuid.UUID,omitzero",
+      "prefab": "uuid.UUID,omitzero",
+      "reason": "string"
+    },
+    "MergeParams": {
+      "discard": "bool,omitempty",
+      "idempotency_key": "string",
+      "label": "string,omitempty",
+      "world": "string"
+    },
+    "MergeResult": {
+      "applied": "bool",
+      "conflicts": "[]agent.MergeConflict,omitempty",
+      "fields": "int",
+      "replayed": "bool,omitempty",
+      "revision": "uint64,omitempty"
+    },
     "Meta": {
       "revision": "uint64",
       "schema_epoch": "string",
@@ -369,6 +437,7 @@
       "limits": "agent.Limits",
       "methods": "[]agent.MethodLine",
       "read_only": "bool",
+      "resume": "string,omitempty",
       "scopes": "[]agent.Scope",
       "session": "uint32"
     },
@@ -429,6 +498,17 @@
       "snapshot": "string",
       "world": "string"
     },
+    "ResumeParams": {
+      "agent_id": "string",
+      "resume": "string",
+      "token": "string"
+    },
+    "RevertSessionParams": {
+      "agent_id": "string,omitempty",
+      "session": "int64,omitempty",
+      "since": "uint64,omitempty",
+      "world": "string"
+    },
     "RunUntilParams": {
       "max_ticks": "int",
       "until": "agent.Predicate",
@@ -444,11 +524,16 @@
       "entity": "uuid.UUID",
       "occluded_by": "[]uuid.UUID,omitempty",
       "occlusion": "string",
-      "visible": "*agent.Rect,omitempty"
+      "prefab_root": "*uuid.UUID,omitempty",
+      "visible": "*agent.Rect,omitempty",
+      "visible_centroid": "*[2]float32,omitempty",
+      "visible_pixels": "int,omitempty"
     },
     "SessionInfo": {
       "agent_id": "agent.Text",
+      "detached": "bool,omitempty",
       "leases": "[]string",
+      "paused": "bool,omitempty",
       "session": "uint32",
       "worlds": "[]string"
     },
@@ -506,6 +591,19 @@
       "detail": "string,omitempty",
       "entity": "uuid.UUID,omitzero",
       "size": "float64"
+    },
+    "WorkspaceChange": {
+      "after": "jsontext.Value",
+      "component": "string",
+      "entity": "uuid.UUID",
+      "field": "string"
+    },
+    "WorkspaceDiffResult": {
+      "changes": "[]agent.WorkspaceChange",
+      "structural": "[]agent.MergeConflict,omitempty"
+    },
+    "WorkspaceParams": {
+      "world": "string"
     },
     "WorldInfo": {
       "entities": "int",

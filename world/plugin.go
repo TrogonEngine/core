@@ -236,7 +236,7 @@ func (r *registry) AddSystem(stage core.Stage, s world.System) error {
 	decl.Run = func(ctx *core.SystemCtx) {
 		for i := range r.worlds {
 			l := &r.worlds[i]
-			if world.RunsOn(derived, stage, l.w.Mode()) {
+			if world.RunsOn(derived, stage, l.w.Mode()) && (stage != core.FixedUpdate || l.w.Ticking()) {
 				run(ctx, l.w, l.s)
 			}
 		}
