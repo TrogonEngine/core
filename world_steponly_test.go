@@ -146,3 +146,65 @@ func TestStepOnlyRefused(t *testing.T) {
 		t.Error("a negative tick request was taken")
 	}
 }
+
+// TestStepOnlyInput: a step-only world has its own input. What is pushed
+// to it waits through the App's free ticks and applies on the world's own
+// next tick; the App's input never sees it, nor the world the App's. A
+// held button is in the world's state hash, and a saved snapshot restores.
+func TestStepOnlyInput(t *testing.T) {
+	app, ws := stepOnlyApp(t, newStore(entA))
+	if ws.Input() == app.Input() {
+		t.Fatal("a step-only world shares the App's input")
+	}
+	press := core.InputEvent{Kind: core.InputPress, Device: core.DeviceKeyboard, Code: 4, Source: core.SourceAgent}
+	human := core.InputEvent{Kind: core.InputPress, Device: core.DeviceKeyboard, Code: 9, Source: core.SourceHardware}
+	ws.Input().Push(press)
+	app.Input().Push(human)
+	h0 := ws.StateHash()
+	stepApp(t, app, 5)
+	if ws.InputSnapshot().Down(core.DeviceKeyboard, 4) || app.Input().Snapshot().Down(core.DeviceKeyboard, 4) {
+		t.Fatal("the world's input applied on a free tick, or reached the App's")
+	}
+	if !app.Input().Snapshot().Down(core.DeviceKeyboard, 9) {
+		t.Fatal("the App's own input did not apply")
+	}
+	saved := ws.Input().SaveSnapshot()
+	if err := ws.RequestTicks(1); err != nil {
+		t.Fatal(err)
+	}
+	stepApp(t, app, 3)
+	in := ws.InputSnapshot()
+	if !in.Pressed(core.DeviceKeyboard, 4) || in.Tick() != 1 || in.Down(core.DeviceKeyboard, 9) {
+		t.Fatalf("world snapshot at tick %d: pressed %v, human key %v", in.Tick(), in.Pressed(core.DeviceKeyboard, 4), in.Down(core.DeviceKeyboard, 9))
+	}
+	held := ws.StateHash()
+
+	// The same tick without the press hashes differently.
+	app2, ws2 := stepOnlyApp(t, newStore(entA))
+	if err := ws2.RequestTicks(1); err != nil {
+		t.Fatal(err)
+	}
+	stepApp(t, app2, 1)
+	if ws2.StateHash() == held {
+		t.Error("a held button is not in the state hash")
+	}
+	if h0 == held {
+		t.Error("the hash did not change")
+	}
+
+	ws.Input().Push(core.InputEvent{Kind: core.InputRelease, Device: core.DeviceKeyboard, Code: 4, Source: core.SourceAgent})
+	ws.Input().RestoreSnapshot(saved)
+	if err := ws.SetTick(0); err != nil {
+		t.Fatal(err)
+	}
+	if ws.InputSnapshot().Down(core.DeviceKeyboard, 4) || ws.StateHash() != h0 {
+		t.Error("restoring the saved snapshot and tick did not give the saved state")
+	}
+	if err := ws.RequestTicks(1); err != nil {
+		t.Fatal(err)
+	}
+	stepApp(t, app, 1)
+	if ws.InputSnapshot().Released(core.DeviceKeyboard, 4) {
+		t.Error("an event queued before the restore applied after it")
+	}
+}

@@ -83,8 +83,9 @@ type WorldConfig struct {
 	// [World.RequestTicks]. It counts its own ticks ([World.Tick]), which
 	// its state hash, its random numbers and its command batches use, so
 	// the same batches and inputs between the same steps give the same
-	// hash however the App's clock runs. An agent's workspace in the live
-	// editor is step-only (blueprint §10).
+	// hash however the App's clock runs. It has its own input
+	// ([World.Input]), applied on its ticks only. An agent's workspace in
+	// the live editor is step-only (blueprint §10).
 	StepOnly bool
 }
 
@@ -164,6 +165,7 @@ type World struct {
 	tick     uint64 // its own tick
 	pending  int    // requested ticks not yet run
 	stepping bool   // it takes part in the App's current tick
+	input    *Input // its own input (input_world.go)
 }
 
 // StepOnly reports whether the world ticks only when asked; see
@@ -399,6 +401,10 @@ func (w *World) StateHash() uint64 {
 	h := &w.hasher
 	h.Uint64(w.Tick())
 	h.Uint64(w.seed)
+	if w.input != nil {
+		h.String("core.input")
+		w.input.snap.hashTo(h)
+	}
 	for i := range w.hashSources {
 		s := &w.hashSources[i]
 		h.String(s.name)
@@ -483,6 +489,9 @@ func (a *App) CreateWorld(cfg WorldConfig) (*World, error) {
 	}
 	w := &World{app: a, name: cfg.Name, mode: cfg.Mode, seed: cfg.Seed, alive: true, stepOnly: cfg.StepOnly}
 	w.bus.world = w
+	if cfg.StepOnly {
+		w.input = new(Input)
+	}
 	w.SetStateHashInterval(cfg.StateHashInterval)
 	for i, h := range a.sim.hooks {
 		if h.Create == nil {
@@ -592,6 +601,7 @@ func (a *App) tickBegin() {
 			}
 			w.pending--
 			w.tick++
+			w.input.tick(w.tick)
 			w.bus.drain(w.tick, false)
 			continue
 		}
