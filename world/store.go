@@ -483,8 +483,11 @@ func (s *Store) Depth(e world.Entity) (int, bool) {
 		return 0, false
 	}
 	s.hier.rebuild(s)
-	i, ok := s.hier.pos[s.ids.Get(a).id]
-	if !ok {
+	if int(a.ID()) >= len(s.hier.at) {
+		return 0, false
+	}
+	i := s.hier.at[a.ID()]
+	if i < 0 {
 		return 0, false
 	}
 	return int(s.hier.nodes[i].depth), true
@@ -581,10 +584,11 @@ type hierarchy struct {
 	gx  *ecs.Map[world.GlobalTransform]
 
 	dirty  bool
-	nodes  []node              // stable-ID order: built first
-	pos    map[uuid.UUID]int32 // stable ID -> index in nodes
-	sweep  []sweepNode         // depth order
+	nodes  []node      // stable-ID order: built first
+	at     []int32     // Ark entity ID -> index in nodes, -1 for none
+	sweep  []sweepNode // depth order
 	perm   []int32
+	counts []int32 // nodes per depth, for the counting sort
 	state  []uint8
 	stack  []int32
 	global []world.GlobalTransform // per sweep node
@@ -623,7 +627,6 @@ func (h *hierarchy) init(w *ecs.World) {
 	h.xf = ecs.NewMap[world.Transform](w)
 	h.par = ecs.NewMap[world.Parent](w)
 	h.gx = ecs.NewMap[world.GlobalTransform](w)
-	h.pos = map[uuid.UUID]int32{}
 	h.dirty = true
 }
 
@@ -636,19 +639,27 @@ func (h *hierarchy) rebuild(s *Store) {
 	}
 	h.dirty = false
 	h.nodes = h.nodes[:0]
-	clear(h.pos)
 	s.settle()
+	h.at = slices.Grow(h.at[:0], len(s.handles))[:len(s.handles)]
+	for i := range h.at {
+		h.at[i] = -1
+	}
 	for _, en := range s.sorted {
 		if h.xf.Has(en.e) {
-			h.pos[en.id] = int32(len(h.nodes))
+			h.at[en.e.ID()] = int32(len(h.nodes))
 			h.nodes = append(h.nodes, node{e: en.e, parent: -1, depth: -1})
 		}
 	}
+	// A parent is a node when its stable ID names a live entity with a
+	// transform: the index has only live entities, at only this rebuild's
+	// nodes.
 	for i := range h.nodes {
 		n := &h.nodes[i]
 		if h.par.Has(n.e) {
-			if p, ok := h.pos[h.par.Get(n.e).Entity]; ok && p != int32(i) {
-				n.parent = p
+			if pe, ok := s.index[h.par.Get(n.e).Entity]; ok {
+				if p := h.at[pe.ID()]; p >= 0 && p != int32(i) {
+					n.parent = p
+				}
 			}
 		}
 	}
@@ -693,13 +704,27 @@ func (h *hierarchy) rebuild(s *Store) {
 			h.state[c] = done
 		}
 	}
-	h.perm = slices.Grow(h.perm[:0], len(h.nodes))[:len(h.nodes)]
-	for i := range h.perm {
-		h.perm[i] = int32(i)
+	// Order by (depth, node index): a counting sort by depth, stable in
+	// node index, in linear time.
+	h.counts = h.counts[:0]
+	for i := range h.nodes {
+		d := int(h.nodes[i].depth)
+		for d >= len(h.counts) {
+			h.counts = append(h.counts, 0)
+		}
+		h.counts[d]++
 	}
-	slices.SortFunc(h.perm, func(a, b int32) int {
-		return cmp.Or(cmp.Compare(h.nodes[a].depth, h.nodes[b].depth), cmp.Compare(a, b))
-	})
+	var start int32
+	for d, c := range h.counts {
+		h.counts[d] = start
+		start += c
+	}
+	h.perm = slices.Grow(h.perm[:0], len(h.nodes))[:len(h.nodes)]
+	for i := range h.nodes {
+		d := h.nodes[i].depth
+		h.perm[h.counts[d]] = int32(i)
+		h.counts[d]++
+	}
 	// at[i] is node i's place in the sweep; reuse state's backing store
 	// would be too clever, so reuse stack.
 	h.stack = slices.Grow(h.stack[:0], len(h.nodes))[:len(h.nodes)]
