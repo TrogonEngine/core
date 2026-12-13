@@ -94,8 +94,19 @@ func (m MethodInfo) Op() string {
 	return op
 }
 
-// Methods returns every method of this API version, in a fixed order.
+// Methods returns every method of this API version, in a fixed order:
+// the M2 methods, then those of later milestones, one list per feature
+// file. The lists are named here: no registration in init.
 func Methods() []MethodInfo {
+	var ms []MethodInfo
+	for _, part := range [][]MethodInfo{baseMethods(), sessionMethods(), workspaceMethods(), scenarioMethods(), farmMethods()} {
+		ms = append(ms, part...)
+	}
+	return ms
+}
+
+// baseMethods are the methods of M2.
+func baseMethods() []MethodInfo {
 	return []MethodInfo{
 		{MethodHelpGuide, AccessOpen, false, "Concise, versioned guide: units, axes, naming, error codes, how to test. Read it first."},
 		{MethodSessionOpen, AccessOpen, false, "Open a session: agent_id and token. Returns scopes, limits and the API version."},

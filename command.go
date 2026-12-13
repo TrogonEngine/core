@@ -320,7 +320,7 @@ func (b *CommandBus) Submit(batch *Batch) (BatchID, error) {
 	w := b.world
 	tick := batch.Tick
 	if w.mode == WorldPlay {
-		now := w.app.frame.clock.tick
+		now := w.Tick()
 		if tick == 0 {
 			tick = now + 1
 		} else if tick <= now {

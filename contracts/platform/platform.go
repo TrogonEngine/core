@@ -53,3 +53,23 @@ type Window interface {
 	// the pointer. Where the platform cannot lock, it does nothing.
 	SetPointerLocked(on bool)
 }
+
+// TextInput is the optional input method side of a [Window], found by type
+// assertion. A focused text field enables it, keeps the caret rectangle and
+// surrounding text current, and disables it on blur. The window reports the
+// composition as [core.InputCompose] events and the committed text as
+// [core.InputText]. Every method may be called from any goroutine and
+// takes effect by the next frame; without an input method they do nothing.
+type TextInput interface {
+	// SetTextInput turns the input method on while a text field is focused.
+	// Turning it off cancels an active composition.
+	SetTextInput(on bool)
+	// SetTextInputArea places the candidate window: the caret rectangle in
+	// framebuffer pixels.
+	SetTextInputArea(x, y, width, height float32)
+	// SetTextInputSurrounding gives the input method the field's text, with
+	// the caret and selection anchor as UTF-8 byte offsets in it.
+	SetTextInputSurrounding(text string, caret, anchor int)
+	// CancelComposition drops the active composition without committing.
+	CancelComposition()
+}

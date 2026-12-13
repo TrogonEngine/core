@@ -42,6 +42,8 @@ type Limits struct {
 	RequestTimeoutMS int64 `json:"request_timeout_ms"`
 	// MaxLogRecords is the most records of one logs.tail answer.
 	MaxLogRecords int `json:"max_log_records"`
+	// MaxFarmSeeds is the most seeds of one sim.farm.
+	MaxFarmSeeds int `json:"max_farm_seeds"`
 
 	Calls         Rate `json:"calls"`
 	Commands      Rate `json:"commands"`
@@ -90,6 +92,10 @@ type OpenResult struct {
 	Methods    []MethodLine `json:"methods"` // the methods this session may call
 	Limits     Limits       `json:"limits"`
 	ReadOnly   bool         `json:"read_only"`
+	// Resume reattaches the session after a lost connection
+	// (session.resume, within ResumeGraceSeconds). It is a secret, like
+	// the token, and resumes once: each resume returns a new one.
+	Resume string `json:"resume,omitempty"`
 	Meta
 }
 
@@ -99,6 +105,11 @@ type SessionInfo struct {
 	AgentID Text     `json:"agent_id"`
 	Worlds  []string `json:"worlds"` // workspaces it holds
 	Leases  []string `json:"leases"` // edit worlds it is the writer of
+	// Paused is true while the human has paused the session; its calls
+	// get busy.
+	Paused bool `json:"paused,omitempty"`
+	// Detached is true while the session waits for session.resume.
+	Detached bool `json:"detached,omitempty"`
 }
 
 // SessionListResult is session.list's result.
@@ -300,6 +311,10 @@ type BatchParams struct {
 	Preconditions  []Precondition `json:"preconditions,omitempty"`
 	DryRun         bool           `json:"dry_run,omitempty"`
 	IdempotencyKey string         `json:"idempotency_key,omitempty"`
+	// PlanToken is the token a dry run of this same batch returned. A
+	// batch that deletes more than 50 entities needs one; it is valid for
+	// 10 minutes, once, while nothing the batch reads was written since.
+	PlanToken string `json:"plan_token,omitempty"`
 }
 
 // BatchResult is cmd.batch's result.
@@ -319,6 +334,9 @@ type BatchResult struct {
 	Fields    int      `json:"fields"`
 	Diff      []Change `json:"diff,omitempty"` // for a dry run
 	Revision  uint64   `json:"world_revision"`
+	// PlanToken is set by a dry run of a batch that needs one to apply:
+	// send the same batch with it.
+	PlanToken string `json:"plan_token,omitempty"`
 	// Warnings are about commands that succeeded, such as a keep_world
 	// reparent's shear_residual.
 	Warnings []Warning `json:"warnings,omitempty"`
@@ -377,6 +395,15 @@ type ScreenBox struct {
 	// boxes of nearer entities.
 	Occlusion  string      `json:"occlusion"`
 	OccludedBy []uuid.UUID `json:"occluded_by,omitempty"`
+
+	// Grounding (blueprint §15.9), from a capture's ID buffer: Entity is
+	// the leaf entity that drew the pixels; VisiblePixels counts them and
+	// VisibleCentroid is their mean position in full capture coordinates.
+	// PrefabRoot is the root of the prefab instance the leaf belongs to,
+	// when the host knows one.
+	VisiblePixels   int         `json:"visible_pixels,omitempty"`
+	VisibleCentroid *[2]float32 `json:"visible_centroid,omitempty"`
+	PrefabRoot      *uuid.UUID  `json:"prefab_root,omitempty"`
 }
 
 // DescribeResult is viewport.describe's result.

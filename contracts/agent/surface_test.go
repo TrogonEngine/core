@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,71 +45,84 @@ const surfaceFile = "testdata/api-surface.json"
 // surfaceTypes are the package's exported struct types, by name. A new
 // struct type must be added here; TestAPISurface finds the ones missing.
 var surfaceTypes = map[string]reflect.Type{
-	"BatchCommand":      reflect.TypeFor[agent.BatchCommand](),
-	"FieldOverride":     reflect.TypeFor[agent.FieldOverride](),
-	"BatchParams":       reflect.TypeFor[agent.BatchParams](),
-	"BatchResult":       reflect.TypeFor[agent.BatchResult](),
-	"Camera":            reflect.TypeFor[agent.Camera](),
-	"CaptureResult":     reflect.TypeFor[agent.CaptureResult](),
-	"Change":            reflect.TypeFor[agent.Change](),
-	"CreateWorldParams": reflect.TypeFor[agent.CreateWorldParams](),
-	"DescribeResult":    reflect.TypeFor[agent.DescribeResult](),
-	"Diagnostic":        reflect.TypeFor[agent.Diagnostic](),
-	"DiagnosticsParams": reflect.TypeFor[agent.DiagnosticsParams](),
-	"DiagnosticsResult": reflect.TypeFor[agent.DiagnosticsResult](),
-	"DiffParams":        reflect.TypeFor[agent.DiffParams](),
-	"DiffResult":        reflect.TypeFor[agent.DiffResult](),
-	"AssetDeleteParams": reflect.TypeFor[agent.AssetDeleteParams](),
-	"AssetDeleteResult": reflect.TypeFor[agent.AssetDeleteResult](),
-	"AssetEntry":        reflect.TypeFor[agent.AssetEntry](),
-	"AssetListParams":   reflect.TypeFor[agent.AssetListParams](),
-	"AssetListResult":   reflect.TypeFor[agent.AssetListResult](),
-	"AssetMoveParams":   reflect.TypeFor[agent.AssetMoveParams](),
-	"DuplicateParams":   reflect.TypeFor[agent.DuplicateParams](),
-	"DuplicateResult":   reflect.TypeFor[agent.DuplicateResult](),
-	"Entity":            reflect.TypeFor[agent.Entity](),
-	"Error":             reflect.TypeFor[agent.Error](),
-	"ErrorData":         reflect.TypeFor[agent.ErrorData](),
-	"GuideParams":       reflect.TypeFor[agent.GuideParams](),
-	"GuideResult":       reflect.TypeFor[agent.GuideResult](),
-	"InjectParams":      reflect.TypeFor[agent.InjectParams](),
-	"InputEvent":        reflect.TypeFor[agent.InputEvent](),
-	"Limits":            reflect.TypeFor[agent.Limits](),
-	"LogRecord":         reflect.TypeFor[agent.LogRecord](),
-	"LogsParams":        reflect.TypeFor[agent.LogsParams](),
-	"LogsResult":        reflect.TypeFor[agent.LogsResult](),
-	"Meta":              reflect.TypeFor[agent.Meta](),
-	"MethodInfo":        reflect.TypeFor[agent.MethodInfo](),
-	"MethodLine":        reflect.TypeFor[agent.MethodLine](),
-	"OpenParams":        reflect.TypeFor[agent.OpenParams](),
-	"OpenResult":        reflect.TypeFor[agent.OpenResult](),
-	"Precondition":      reflect.TypeFor[agent.Precondition](),
-	"Predicate":         reflect.TypeFor[agent.Predicate](),
-	"QueryParams":       reflect.TypeFor[agent.QueryParams](),
-	"QueryResult":       reflect.TypeFor[agent.QueryResult](),
-	"Rate":              reflect.TypeFor[agent.Rate](),
-	"Rect":              reflect.TypeFor[agent.Rect](),
-	"Request":           reflect.TypeFor[agent.Request](),
-	"ResetParams":       reflect.TypeFor[agent.ResetParams](),
-	"Response":          reflect.TypeFor[agent.Response](),
-	"RestoreParams":     reflect.TypeFor[agent.RestoreParams](),
-	"RunUntilParams":    reflect.TypeFor[agent.RunUntilParams](),
-	"SchemaResult":      reflect.TypeFor[agent.SchemaResult](),
-	"ScreenBox":         reflect.TypeFor[agent.ScreenBox](),
-	"SessionInfo":       reflect.TypeFor[agent.SessionInfo](),
-	"SessionListResult": reflect.TypeFor[agent.SessionListResult](),
-	"SimResult":         reflect.TypeFor[agent.SimResult](),
-	"SnapshotParams":    reflect.TypeFor[agent.SnapshotParams](),
-	"StepParams":        reflect.TypeFor[agent.StepParams](),
-	"Text":              reflect.TypeFor[agent.Text](),
-	"TreeParams":        reflect.TypeFor[agent.TreeParams](),
-	"TreeResult":        reflect.TypeFor[agent.TreeResult](),
-	"ViewportParams":    reflect.TypeFor[agent.ViewportParams](),
-	"Warning":           reflect.TypeFor[agent.Warning](),
-	"WorldInfo":         reflect.TypeFor[agent.WorldInfo](),
-	"WorldListResult":   reflect.TypeFor[agent.WorldListResult](),
-	"WorldParams":       reflect.TypeFor[agent.WorldParams](),
-	"WorldResult":       reflect.TypeFor[agent.WorldResult](),
+	"BatchCommand":        reflect.TypeFor[agent.BatchCommand](),
+	"FieldOverride":       reflect.TypeFor[agent.FieldOverride](),
+	"BatchParams":         reflect.TypeFor[agent.BatchParams](),
+	"BatchResult":         reflect.TypeFor[agent.BatchResult](),
+	"Camera":              reflect.TypeFor[agent.Camera](),
+	"CaptureResult":       reflect.TypeFor[agent.CaptureResult](),
+	"Change":              reflect.TypeFor[agent.Change](),
+	"CreateWorldParams":   reflect.TypeFor[agent.CreateWorldParams](),
+	"DescribeResult":      reflect.TypeFor[agent.DescribeResult](),
+	"Diagnostic":          reflect.TypeFor[agent.Diagnostic](),
+	"DiagnosticsParams":   reflect.TypeFor[agent.DiagnosticsParams](),
+	"DiagnosticsResult":   reflect.TypeFor[agent.DiagnosticsResult](),
+	"DiffParams":          reflect.TypeFor[agent.DiffParams](),
+	"DiffResult":          reflect.TypeFor[agent.DiffResult](),
+	"AssetDeleteParams":   reflect.TypeFor[agent.AssetDeleteParams](),
+	"AssetDeleteResult":   reflect.TypeFor[agent.AssetDeleteResult](),
+	"AssetEntry":          reflect.TypeFor[agent.AssetEntry](),
+	"AssetListParams":     reflect.TypeFor[agent.AssetListParams](),
+	"AssetListResult":     reflect.TypeFor[agent.AssetListResult](),
+	"AssetMoveParams":     reflect.TypeFor[agent.AssetMoveParams](),
+	"DuplicateParams":     reflect.TypeFor[agent.DuplicateParams](),
+	"DuplicateResult":     reflect.TypeFor[agent.DuplicateResult](),
+	"Entity":              reflect.TypeFor[agent.Entity](),
+	"Error":               reflect.TypeFor[agent.Error](),
+	"ErrorData":           reflect.TypeFor[agent.ErrorData](),
+	"GuideParams":         reflect.TypeFor[agent.GuideParams](),
+	"GuideResult":         reflect.TypeFor[agent.GuideResult](),
+	"InjectParams":        reflect.TypeFor[agent.InjectParams](),
+	"InputEvent":          reflect.TypeFor[agent.InputEvent](),
+	"Limits":              reflect.TypeFor[agent.Limits](),
+	"LogRecord":           reflect.TypeFor[agent.LogRecord](),
+	"LogsParams":          reflect.TypeFor[agent.LogsParams](),
+	"LogsResult":          reflect.TypeFor[agent.LogsResult](),
+	"Meta":                reflect.TypeFor[agent.Meta](),
+	"MethodInfo":          reflect.TypeFor[agent.MethodInfo](),
+	"MethodLine":          reflect.TypeFor[agent.MethodLine](),
+	"OpenParams":          reflect.TypeFor[agent.OpenParams](),
+	"OpenResult":          reflect.TypeFor[agent.OpenResult](),
+	"Precondition":        reflect.TypeFor[agent.Precondition](),
+	"Predicate":           reflect.TypeFor[agent.Predicate](),
+	"QueryParams":         reflect.TypeFor[agent.QueryParams](),
+	"QueryResult":         reflect.TypeFor[agent.QueryResult](),
+	"Rate":                reflect.TypeFor[agent.Rate](),
+	"Rect":                reflect.TypeFor[agent.Rect](),
+	"Request":             reflect.TypeFor[agent.Request](),
+	"ResetParams":         reflect.TypeFor[agent.ResetParams](),
+	"Response":            reflect.TypeFor[agent.Response](),
+	"RestoreParams":       reflect.TypeFor[agent.RestoreParams](),
+	"RunUntilParams":      reflect.TypeFor[agent.RunUntilParams](),
+	"SchemaResult":        reflect.TypeFor[agent.SchemaResult](),
+	"ScreenBox":           reflect.TypeFor[agent.ScreenBox](),
+	"SessionInfo":         reflect.TypeFor[agent.SessionInfo](),
+	"SessionListResult":   reflect.TypeFor[agent.SessionListResult](),
+	"ResumeParams":        reflect.TypeFor[agent.ResumeParams](),
+	"DocSaveParams":       reflect.TypeFor[agent.DocSaveParams](),
+	"DocSaveResult":       reflect.TypeFor[agent.DocSaveResult](),
+	"ForkParams":          reflect.TypeFor[agent.ForkParams](),
+	"HistoryResult":       reflect.TypeFor[agent.HistoryResult](),
+	"HistoryUndoParams":   reflect.TypeFor[agent.HistoryUndoParams](),
+	"MergeConflict":       reflect.TypeFor[agent.MergeConflict](),
+	"MergeParams":         reflect.TypeFor[agent.MergeParams](),
+	"MergeResult":         reflect.TypeFor[agent.MergeResult](),
+	"RevertSessionParams": reflect.TypeFor[agent.RevertSessionParams](),
+	"WorkspaceChange":     reflect.TypeFor[agent.WorkspaceChange](),
+	"WorkspaceDiffResult": reflect.TypeFor[agent.WorkspaceDiffResult](),
+	"WorkspaceParams":     reflect.TypeFor[agent.WorkspaceParams](),
+	"SimResult":           reflect.TypeFor[agent.SimResult](),
+	"SnapshotParams":      reflect.TypeFor[agent.SnapshotParams](),
+	"StepParams":          reflect.TypeFor[agent.StepParams](),
+	"Text":                reflect.TypeFor[agent.Text](),
+	"TreeParams":          reflect.TypeFor[agent.TreeParams](),
+	"TreeResult":          reflect.TypeFor[agent.TreeResult](),
+	"ViewportParams":      reflect.TypeFor[agent.ViewportParams](),
+	"Warning":             reflect.TypeFor[agent.Warning](),
+	"WorldInfo":           reflect.TypeFor[agent.WorldInfo](),
+	"WorldListResult":     reflect.TypeFor[agent.WorldListResult](),
+	"WorldParams":         reflect.TypeFor[agent.WorldParams](),
+	"WorldResult":         reflect.TypeFor[agent.WorldResult](),
 }
 
 // surface is the locked API surface. Every map is keyed by name; the
@@ -254,6 +268,8 @@ func compare(old, cur surface) (broken, added []string) {
 			switch v, ok := c[k]; {
 			case !ok:
 				broken = append(broken, fmt.Sprintf("%s %s was removed (was %s)", what, k, o[k]))
+			case v != o[k] && what == "constant" && schemaGrew(o[k], v):
+				added = append(added, fmt.Sprintf("%s %s gained optional schema properties", what, k))
 			case v != o[k]:
 				broken = append(broken, fmt.Sprintf("%s %s changed from %s to %s", what, k, o[k], v))
 			}
@@ -279,6 +295,42 @@ func compare(old, cur surface) (broken, added []string) {
 		}
 	}
 	return broken, added
+}
+
+// schemaGrew reports whether a constant holding a JSON schema changed
+// only by gaining entries in "properties" objects: new optional
+// parameters, which a client that never sends them does not notice. Any
+// other difference (a value, a required list, a new keyword) is a change.
+func schemaGrew(oldLit, curLit string) bool {
+	o, err1 := strconv.Unquote(oldLit)
+	c, err2 := strconv.Unquote(curLit)
+	var ov, cv any
+	if err1 != nil || err2 != nil || json.Unmarshal([]byte(o), &ov) != nil || json.Unmarshal([]byte(c), &cv) != nil {
+		return false
+	}
+	var grew func(o, c any, inProperties bool) bool
+	grew = func(o, c any, inProperties bool) bool {
+		om, ok1 := o.(map[string]any)
+		cm, ok2 := c.(map[string]any)
+		if !ok1 || !ok2 {
+			return reflect.DeepEqual(o, c)
+		}
+		for k, ov := range om {
+			cv, ok := cm[k]
+			if !ok || !grew(ov, cv, k == "properties" && !inProperties) {
+				return false
+			}
+		}
+		if !inProperties {
+			for k := range cm {
+				if _, ok := om[k]; !ok {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return grew(ov, cv, false)
 }
 
 func TestAPISurface(t *testing.T) {
@@ -330,7 +382,7 @@ func TestAPISurface(t *testing.T) {
 func TestAPISurfaceRules(t *testing.T) {
 	base := surface{APIVersion: "0.1.0",
 		Methods:   map[string]string{"a.b": "access=1 mutates=false"},
-		Constants: map[string]string{"OpX": `"x"`},
+		Constants: map[string]string{"OpX": `"x"`, "S": "`{\"properties\":{\"a\":{}}}`"},
 		Types:     map[string]map[string]string{"T": {"f": "int", "g": "string,omitempty"}}}
 	clone := func(edit func(*surface)) surface {
 		b, _ := json.Marshal(base)
@@ -352,6 +404,9 @@ func TestAPISurfaceRules(t *testing.T) {
 		{"field retyped", clone(func(s *surface) { s.Types["T"]["f"] = "int64" }), 1, 0, true},
 		{"omitempty added", clone(func(s *surface) { s.Types["T"]["f"] = "int,omitempty" }), 1, 0, true},
 		{"constant changed", clone(func(s *surface) { s.Constants["OpX"] = `"y"` }), 1, 0, true},
+		{"schema property added", clone(func(s *surface) { s.Constants["S"] = "`{\"properties\":{\"a\":{},\"b\":{}}}`" }), 0, 1, false},
+		{"schema keyword added", clone(func(s *surface) { s.Constants["S"] = "`{\"properties\":{\"a\":{}},\"required\":[\"a\"]}`" }), 1, 0, true},
+		{"schema property changed", clone(func(s *surface) { s.Constants["S"] = "`{\"properties\":{\"a\":{\"type\":\"x\"}}}`" }), 1, 0, true},
 		{"type removed", clone(func(s *surface) { delete(s.Types, "T") }), 1, 0, true},
 		{"field added", clone(func(s *surface) { s.Types["T"]["h"] = "bool" }), 0, 1, false},
 		{"type and method added", clone(func(s *surface) { s.Types["U"] = map[string]string{}; s.Methods["a.c"] = "x" }), 0, 2, false},
