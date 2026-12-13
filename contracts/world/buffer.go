@@ -137,11 +137,62 @@ type FlushStats struct {
 //god3:world
 type CommandBuffer struct {
 	ops     []bufOp
-	spawns  []uuid.UUID // resolved IDs of the buffer's spawns, by index
-	dead    []uuid.UUID // IDs the buffer destroys, for "destroy wins"
-	added   []addKey
+	spawns  []uuid.UUID      // resolved IDs of the buffer's spawns, by index
+	dead    idSet[uuid.UUID] // IDs the buffer destroys, for "destroy wins"
+	added   idSet[addKey]
 	pending uint32
 	total   FlushStats
+}
+
+// idSet is a set for one flush. Small sets are a slice scanned in order;
+// past setScanMax members it also keeps a map, so a flush of many
+// commands stays linear. Clearing keeps both for reuse, so a flush
+// allocates nothing once the set has grown to its working size.
+type idSet[K comparable] struct {
+	list []K
+	m    map[K]struct{}
+	big  bool // m holds every member of list
+}
+
+// setScanMax is the largest set that membership tests scan.
+const setScanMax = 32
+
+func (s *idSet[K]) reset() {
+	s.list = s.list[:0]
+	if s.big {
+		clear(s.m)
+		s.big = false
+	}
+}
+
+func (s *idSet[K]) has(k K) bool {
+	if s.big {
+		_, ok := s.m[k]
+		return ok
+	}
+	for i := range s.list {
+		if s.list[i] == k {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *idSet[K]) add(k K) {
+	s.list = append(s.list, k)
+	if s.big {
+		s.m[k] = struct{}{}
+		return
+	}
+	if len(s.list) > setScanMax {
+		if s.m == nil {
+			s.m = make(map[K]struct{}, 2*len(s.list))
+		}
+		for _, x := range s.list {
+			s.m[x] = struct{}{}
+		}
+		s.big = true
+	}
 }
 
 type addKey struct {
@@ -215,29 +266,29 @@ func (b *CommandBuffer) Flush(s Store, seed uint64) FlushStats {
 		}
 	}
 	// Collect the destroyed IDs; a repeat is a duplicate.
-	b.dead = b.dead[:0]
+	b.dead.reset()
 	for i := range b.ops {
 		op := &b.ops[i]
 		if op.kind != opDestroy {
 			continue
 		}
 		id := b.resolve(op.ref)
-		if containsID(b.dead, id) {
+		if b.dead.has(id) {
 			st.Duplicates++
 			op.kind = 0
 			continue
 		}
-		b.dead = append(b.dead, id)
+		b.dead.add(id)
 	}
 	// Everything but destroys, in order.
-	b.added = b.added[:0]
+	b.added.reset()
 	for i := range b.ops {
 		op := &b.ops[i]
 		if op.kind == 0 || op.kind == opDestroy {
 			continue
 		}
 		id := b.resolve(op.ref)
-		if containsID(b.dead, id) {
+		if b.dead.has(id) {
 			st.Superseded++
 			continue
 		}
@@ -254,7 +305,7 @@ func (b *CommandBuffer) Flush(s Store, seed uint64) FlushStats {
 			st.Spawned++
 		case opAdd:
 			k := addKey{id: id, comp: op.comp}
-			if containsAdd(b.added, k) {
+			if b.added.has(k) {
 				st.Duplicates++
 				continue
 			}
@@ -267,7 +318,7 @@ func (b *CommandBuffer) Flush(s Store, seed uint64) FlushStats {
 				st.Missing++
 				continue
 			}
-			b.added = append(b.added, k)
+			b.added.add(k)
 			st.Added++
 		case opRemove:
 			e, ok := s.Lookup(id)
@@ -364,23 +415,4 @@ func (s *FlushStats) add(o FlushStats) {
 	s.Duplicates += o.Duplicates
 	s.Superseded += o.Superseded
 	s.Missing += o.Missing
-}
-
-// Buffers are small, so scans beat maps (and keep flushes allocation-free).
-func containsID(ids []uuid.UUID, id uuid.UUID) bool {
-	for i := range ids {
-		if ids[i] == id {
-			return true
-		}
-	}
-	return false
-}
-
-func containsAdd(keys []addKey, k addKey) bool {
-	for i := range keys {
-		if keys[i] == k {
-			return true
-		}
-	}
-	return false
 }
