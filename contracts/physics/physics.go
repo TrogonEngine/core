@@ -13,9 +13,8 @@
 //
 // Units are metres, seconds and radians; +Y is up (§3).
 //
-// Not yet: rigid bodies (reserved, see [RigidBody]), triangle-mesh
-// colliders baked from level geometry, and trigger mesh
-// colliders.
+// Not yet: rigid bodies (reserved, see [RigidBody]) and triangle-mesh
+// colliders baked from level geometry.
 package physics
 
 import (
@@ -45,6 +44,14 @@ type Hit struct {
 	Point, Normal mgl32.Vec3
 	// Distance is how far the query travelled before the hit.
 	Distance float32
+}
+
+// Filter selects what an overlap or all-hits query reports.
+type Filter struct {
+	// Mask is the layers the query sees.
+	Mask uint32
+	// Triggers also reports trigger colliders on those layers.
+	Triggers bool
 }
 
 // TriggerPhase says whether an overlap began, continues or ended.
@@ -93,6 +100,26 @@ type Space interface {
 	RayCast(origin, dir mgl32.Vec3, maxDist float32, mask uint32) (Hit, bool)
 	// SphereCast is RayCast for a sphere of the given radius.
 	SphereCast(origin mgl32.Vec3, radius float32, dir mgl32.Vec3, maxDist float32, mask uint32) (Hit, bool)
+	// CapsuleCast is SphereCast for a capsule: the segment a-b with the
+	// given radius.
+	CapsuleCast(a, b mgl32.Vec3, radius float32, dir mgl32.Vec3, maxDist float32, mask uint32) (Hit, bool)
+	// RayCastAll appends to dst every collider and character along the
+	// ray, one Hit each at its nearest point, sorted by distance then
+	// entity ID, and returns the extended slice. It allocates only to
+	// grow dst.
+	RayCastAll(origin, dir mgl32.Vec3, maxDist float32, f Filter, dst []Hit) []Hit
+	// OverlapSphere appends to dst the entity of every collider and
+	// character that overlaps the sphere, sorted by ID, and returns the
+	// extended slice. Touching without overlapping does not count. A
+	// mesh collider is its triangles: a volume wholly inside one does
+	// not overlap it.
+	OverlapSphere(center mgl32.Vec3, radius float32, f Filter, dst []uuid.UUID) []uuid.UUID
+	// OverlapCapsule is OverlapSphere for the segment a-b with the given
+	// radius.
+	OverlapCapsule(a, b mgl32.Vec3, radius float32, f Filter, dst []uuid.UUID) []uuid.UUID
+	// OverlapBox is OverlapSphere for a box with the given centre,
+	// rotation and half extents.
+	OverlapBox(center mgl32.Vec3, rot mgl32.Quat, halfExtents mgl32.Vec3, f Filter, dst []uuid.UUID) []uuid.UUID
 	// Events returns the trigger events of the last physics step, sorted
 	// by trigger ID then other ID. The slice is reused by the next step.
 	Events() []TriggerEvent
