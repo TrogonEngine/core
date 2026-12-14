@@ -14,8 +14,8 @@ const (
 	ShapeSphere               // Radius
 	ShapeCapsule              // Radius, Height: a segment along local Y
 	// ShapeMesh is the triangles of the mesh asset Mesh, scaled per axis
-	// and double-sided. It may be static or kinematic. A mesh used as a
-	// trigger is ignored.
+	// and double-sided. It may be static or kinematic. A mesh trigger
+	// reports what touches its triangles: it is a surface with no inside.
 	ShapeMesh
 )
 
