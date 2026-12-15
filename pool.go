@@ -92,13 +92,18 @@ type Pool struct {
 
 // DefaultWorkers returns the pool size the engine uses when none is
 // configured: GOMAXPROCS-2, leaving one core for the render loop and one for
-// audio and the OS, and at least 1. On js/wasm it is 1.
+// audio and the OS. It is at least 2, so loops still split on a small CPU,
+// and never more than GOMAXPROCS. GOMAXPROCS counts only the cores the
+// process may use, so a process pinned to some of them gets a pool to match.
+// On js/wasm it is 1.
 func DefaultWorkers() int {
 	if poolInline {
 		return 1
 	}
-	return max(runtime.GOMAXPROCS(0)-2, 1)
+	return defaultWorkers(runtime.GOMAXPROCS(0))
 }
+
+func defaultWorkers(procs int) int { return min(max(procs-2, 2), procs) }
 
 // NewPool returns a pool with the given number of lanes, the caller of
 // [Pool.For] included, and starts workers-1 goroutines in g. A workers value
