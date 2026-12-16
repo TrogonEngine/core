@@ -514,6 +514,139 @@
       ]
     },
     {
+      "id": 14,
+      "name": "physics.joint",
+      "package": "github.com/trogonengine/core/contracts/physics",
+      "go_type": "Joint",
+      "version": 1,
+      "fingerprint": "05cb4a93070781c3",
+      "fields": [
+        {
+          "id": 1,
+          "name": "kind",
+          "kind": "uint",
+          "class": "authored",
+          "enum": "fixed|ball|hinge|slider|distance"
+        },
+        {
+          "id": 2,
+          "name": "other",
+          "kind": "uuid",
+          "class": "authored",
+          "reference": "entity"
+        },
+        {
+          "id": 3,
+          "name": "anchor",
+          "kind": "vec3",
+          "class": "authored"
+        },
+        {
+          "id": 4,
+          "name": "other_anchor",
+          "kind": "vec3",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "axis",
+          "kind": "vec3",
+          "class": "authored"
+        },
+        {
+          "id": 6,
+          "name": "rest",
+          "kind": "quat",
+          "class": "authored"
+        },
+        {
+          "id": 7,
+          "name": "limited",
+          "kind": "bool",
+          "class": "authored"
+        },
+        {
+          "id": 8,
+          "name": "min",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 9,
+          "name": "max",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 10,
+          "name": "swing",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 11,
+          "name": "length",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 12,
+          "name": "frequency",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 13,
+          "name": "damping",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 14,
+          "name": "motor",
+          "kind": "uint",
+          "class": "authored",
+          "enum": "off|speed|position"
+        },
+        {
+          "id": 15,
+          "name": "target",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 16,
+          "name": "max_force",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 17,
+          "name": "break_force",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 18,
+          "name": "break_torque",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 19,
+          "name": "collide",
+          "kind": "bool",
+          "class": "authored"
+        },
+        {
+          "id": 20,
+          "name": "broken",
+          "kind": "bool",
+          "class": "runtime"
+        }
+      ]
+    },
+    {
       "id": 15,
       "name": "gfx.fog",
       "package": "github.com/trogonengine/core/contracts/gfx",
