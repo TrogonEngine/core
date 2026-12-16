@@ -768,6 +768,7 @@
       "camera": "*agent.Camera,omitempty",
       "crop": "*agent.Rect,omitempty",
       "height": "int,omitempty",
+      "screen": "string,omitempty",
       "settle": "bool,omitempty",
       "width": "int,omitempty",
       "with_ids": "bool,omitempty",

@@ -385,6 +385,11 @@ type ViewportParams struct {
 	// no asset the capture draws is still loading and the renderer has
 	// settled, instead of answering at once with pending_loads.
 	Settle bool `json:"settle,omitempty"`
+	// Screen, on a capture, draws a UI screen file of the project over the
+	// world, as the player would see both: a slash-separated path relative
+	// to the project, such as "screens/hud.screen". Values the file takes
+	// from the program are placeholders.
+	Screen string `json:"screen,omitempty"`
 }
 
 // ScreenBox is one entity's place on screen.

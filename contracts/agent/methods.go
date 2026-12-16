@@ -123,7 +123,7 @@ func baseMethods() []MethodInfo {
 		{MethodWorldDiff, AccessRead, false, "What changed since a revision, with the author of each change."},
 		{MethodCmdBatch, AccessWrite, true, "Apply commands atomically: all or nothing, one attributed step; preconditions, dry_run, idempotency_key."},
 		{MethodViewportDescribe, AccessRead, false, "Visible entities with screen boxes, depth and occlusion, as JSON. Prefer it to a capture."},
-		{MethodViewportCapture, AccessCapture, false, "PNG of the world from the session's camera; low resolution by default, crop supported."},
+		{MethodViewportCapture, AccessCapture, false, "PNG of the world from the session's camera; low resolution by default, crop supported; screen draws a .screen file of the project over it."},
 		{MethodSimReset, AccessSim, true, "Return a workspace to where its simulation started: the state before its first tick."},
 		{MethodSimStep, AccessSim, true, "Run exact ticks in a workspace and return the tick and state hash."},
 		{MethodSimRunUntil, AccessSim, true, "Run ticks until a predicate over entity fields holds, at most max_ticks."},
