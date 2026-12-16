@@ -593,3 +593,33 @@ func ExampleEventBus() {
 	// tick 2 sees a hit on 42 for 5
 	// tick 3 sees 0 hits
 }
+
+func TestEventCheckpoint(t *testing.T) {
+	type early struct{ n int }
+	type late struct{ n int }
+	b := core.NewEventBus()
+	b.Emit(early{1})
+	b.Swap()
+	b.Emit(early{2})
+	b.Emit(early{3})
+	restore := b.Checkpoint()
+	for range 2 {
+		b.Swap()
+		b.Emit(early{4})
+		b.Emit(late{5}) // a type that had no queue yet
+		restore()
+		if got := b.Read[early](); !slices.Equal(got, []early{{1}}) {
+			t.Errorf("visible: %v", got)
+		}
+		if got := b.Queued[early](); !slices.Equal(got, []early{{2}, {3}}) {
+			t.Errorf("queued: %v", got)
+		}
+		if got := b.Queued[late](); len(got) != 0 {
+			t.Errorf("an event from the dropped future stayed: %v", got)
+		}
+	}
+	b.Clear()
+	if n := testing.AllocsPerRun(10, func() { b.Checkpoint() }); n > 1 {
+		t.Errorf("%v allocations without events", n)
+	}
+}

@@ -1,6 +1,9 @@
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // DefaultEventLimit is the number of events of one type an [EventBus]
 // accepts between two swaps when the type was registered without an explicit
@@ -107,10 +110,21 @@ func (q *EventQueue[E]) clear() {
 	q.read, q.write = q.read[:0], q.write[:0]
 }
 
+// save copies the visible and the queued events. It returns nil if there are
+// none.
+func (q *EventQueue[E]) save() func() {
+	if len(q.read)+len(q.write) == 0 {
+		return nil
+	}
+	read, write := slices.Clone(q.read), slices.Clone(q.write)
+	return func() { q.read, q.write = append(q.read[:0], read...), append(q.write[:0], write...) }
+}
+
 // eventBuffer is what the bus needs from a queue of any event type.
 type eventBuffer interface {
 	swap()
 	clear()
+	save() (restore func())
 	Dropped() uint64
 }
 
@@ -253,6 +267,25 @@ func (b *EventBus) Swap() {
 func (b *EventBus) Clear() {
 	for _, q := range b.order {
 		q.clear()
+	}
+}
+
+// Checkpoint copies every visible and queued event, for whoever rewinds the
+// world the bus belongs to: events cross the boundary between two ticks, and
+// [World.CheckpointResources] does not hold them. restore puts exactly those
+// back, also more than once. Drop counts stay as they are.
+func (b *EventBus) Checkpoint() (restore func()) {
+	var queues []func()
+	for _, q := range b.order {
+		if f := q.save(); f != nil {
+			queues = append(queues, f)
+		}
+	}
+	return func() {
+		b.Clear()
+		for _, f := range queues {
+			f()
+		}
 	}
 }
 
