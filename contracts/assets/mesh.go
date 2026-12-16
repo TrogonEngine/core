@@ -174,6 +174,9 @@ type Mesh struct {
 	Meshlets []gfx.Meshlet
 	// LODs are simplified versions of the mesh, coarser in turn.
 	LODs []MeshLOD
+	// Morphs are the shapes the mesh can be blended towards. Bounds, the
+	// submeshes' bounds and the meshlets are of the mesh without them.
+	Morphs []MorphTarget
 }
 
 // MeshLOD is a simplified version of a mesh: indices (in the mesh's
@@ -221,9 +224,17 @@ func (m *Mesh) Position(v int) [3]float32 {
 	}
 }
 
-// GPUBytes returns the size of the mesh's vertex and index buffers, what it
-// costs in VRAM.
-func (m *Mesh) GPUBytes() int64 { return int64(len(m.Vertices)) + int64(len(m.Indices)) }
+// GPUBytes returns the size of the mesh's vertices, indices and morph
+// deltas, what it costs in VRAM.
+func (m *Mesh) GPUBytes() int64 {
+	n := int64(len(m.Vertices)) + int64(len(m.Indices))
+	for i := range m.Morphs {
+		for _, d := range m.Morphs[i].deltas() {
+			n += 6 * int64(len(d.Q))
+		}
+	}
+	return n
+}
 
 // Validate checks the mesh's sizes, ranges and indices against lim.
 func (m *Mesh) Validate(lim Limits) error {
@@ -260,6 +271,9 @@ func (m *Mesh) Validate(lim Limits) error {
 		if m.Index(i) >= m.VertexCount {
 			return bad("index %d is %d, past %d vertices", i, m.Index(i), m.VertexCount)
 		}
+	}
+	if err := m.validateMorphs(lim); err != nil {
+		return err
 	}
 	if len(m.LODs) == 0 && len(m.Meshlets) == 0 {
 		return nil
@@ -410,6 +424,9 @@ func EncodeMesh(guid GUID, m *Mesh) []byte {
 		}
 		c.Add(ChunkMeshMeshlets, ml.b)
 	}
+	if len(m.Morphs) > 0 {
+		c.Add(ChunkMorphs, m.encodeMorphs())
+	}
 	return c.Encode()
 }
 
@@ -501,6 +518,11 @@ func meshFromContainer(c *Container, lim Limits) (*Mesh, error) {
 		d.end()
 		if d.err != nil {
 			return nil, d.err
+		}
+	}
+	if b, ok := c.Chunk(ChunkMorphs); ok {
+		if err := m.decodeMorphs(b, lim); err != nil {
+			return nil, fmt.Errorf("mesh %q: %w", m.Name, err)
 		}
 	}
 	if err := m.Validate(lim); err != nil {

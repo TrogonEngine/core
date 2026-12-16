@@ -603,6 +603,120 @@
       ]
     },
     {
+      "id": 17,
+      "name": "gfx.morph_weights",
+      "package": "github.com/trogonengine/core/contracts/gfx",
+      "go_type": "MorphWeights",
+      "version": 1,
+      "fingerprint": "414fa1954a1ab583",
+      "fields": [
+        {
+          "id": 1,
+          "name": "targets",
+          "kind": "array",
+          "class": "authored",
+          "element": "text",
+          "max_items": 64
+        },
+        {
+          "id": 2,
+          "name": "w0",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 3,
+          "name": "w1",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 4,
+          "name": "w2",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "w3",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 6,
+          "name": "w4",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 7,
+          "name": "w5",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 8,
+          "name": "w6",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 9,
+          "name": "w7",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 10,
+          "name": "w8",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 11,
+          "name": "w9",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 12,
+          "name": "w10",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 13,
+          "name": "w11",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 14,
+          "name": "w12",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 15,
+          "name": "w13",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 16,
+          "name": "w14",
+          "kind": "vec4",
+          "class": "authored"
+        },
+        {
+          "id": 17,
+          "name": "w15",
+          "kind": "vec4",
+          "class": "authored"
+        }
+      ]
+    },
+    {
       "id": 18,
       "name": "gfx.lens",
       "package": "github.com/trogonengine/core/contracts/gfx",

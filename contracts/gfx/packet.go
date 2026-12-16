@@ -61,6 +61,9 @@ type MeshData struct {
 	// renderer draws an instance with the coarsest whose Error looks
 	// smaller than a pixel from the camera. They need one submesh.
 	LODs []MeshLOD
+	// Morphs are the shapes instances can be blended towards with
+	// [Instance.Morphs].
+	Morphs []MorphTarget
 }
 
 // MeshLOD is a simplified version of a mesh: triangles over its vertices,
@@ -124,6 +127,7 @@ type FramePacket struct {
 	Environment Environment
 	Fog         Fog
 	Decals      []Decal
+	Morphs      []MorphWeight // named by Instance.Morphs
 }
 
 // Reset empties the packet and keeps its capacity.
@@ -139,6 +143,7 @@ func (p *FramePacket) Reset() {
 	p.Sun = DirectionalLight{}
 	p.Environment = Environment{}
 	p.Elapsed, p.Fog, p.Decals = 0, Fog{}, p.Decals[:0]
+	p.Morphs = p.Morphs[:0]
 }
 
 // ViewTarget says where a view is drawn.
@@ -277,6 +282,9 @@ type Instance struct {
 	Submesh   uint32
 	Transform mgl32.Mat4 // model to world; uniform scale
 	Color     mgl32.Vec4 // linear RGBA, multiplies the base colour
+	// Morphs are the weights of the mesh's morph targets; those not in it
+	// are 0.
+	Morphs MorphRange
 }
 
 // DirectionalLight is the sun.

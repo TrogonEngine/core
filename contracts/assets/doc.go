@@ -74,6 +74,13 @@
 //	      colour f32x4 @5. [StandardLayout] (48 bytes) is
 //	      gfx.MeshPosNormalUVTangent exactly.
 //	IDX0  indices; triangles are counter-clockwise front faces
+//	MRPH  only with morph targets: u32 count, then per target: name, f32
+//	      default weight, f32 position, normal and tangent scale, u32 moving
+//	      vertex count n, n ascending vertex indices (u16 in a mesh of up to
+//	      65536 vertices, else u32), and for each scale that is not zero n x
+//	      i16x3 deltas in units of scale/32767. A component is within
+//	      scale/65534 of its source, where scale is the largest component of
+//	      the target
 //
 // # Texture (kind 1, format 1)
 //
@@ -120,6 +127,10 @@
 //	      rotation f32x4 (x, y, z, w), scale f32x3, mesh GUID (zero: none),
 //	      u32 count and material GUIDs (per-submesh overrides; zero uses
 //	      the mesh's)
+//	MRPH  only with morph targets: u32 count, then per node whose mesh has
+//	      targets: u32 node, u32 count and the targets' names and f32 rest
+//	      weights. Then per animation: u32 count and per track u32 node, u32
+//	      target, u8 step, u32 count and f32 tick, f32 weight keys
 //
 // # Scene (kind 6) and blob (kind 7)
 //

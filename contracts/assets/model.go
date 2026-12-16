@@ -19,8 +19,9 @@ type ModelNode struct {
 	Translation [3]float32
 	Rotation    [4]float32 // unit quaternion x, y, z, w
 	Scale       [3]float32
-	Mesh        GUID   // zero: no mesh
-	Materials   []GUID // one per submesh of Mesh; zero entries use the mesh's default
+	Mesh        GUID        // zero: no mesh
+	Materials   []GUID      // one per submesh of Mesh; zero entries use the mesh's default
+	Morphs      []NodeMorph // the morph targets of Mesh, in its order
 }
 
 // Model is a node hierarchy baked from an imported scene, such as the
@@ -65,6 +66,9 @@ func (m *Model) Validate() error {
 			return fmt.Errorf("%w: model %q node %d has parent %d", ErrCorrupt, m.Name, i, n.Parent)
 		}
 	}
+	if err := m.validateMorphs(); err != nil {
+		return err
+	}
 	return m.validateMotion()
 }
 
@@ -95,6 +99,9 @@ func EncodeModel(guid GUID, m *Model) []byte {
 	c.Add(ChunkModelNodes, e.b)
 	if len(m.Bindings)+len(m.Animations) > 0 {
 		c.Add(ChunkMotion, m.encodeMotion())
+	}
+	if m.hasMorphs() {
+		c.Add(ChunkMorphs, m.encodeMorphs())
 	}
 	return c.Encode()
 }
@@ -147,6 +154,11 @@ func modelFromContainer(c *Container, lim Limits) (*Model, error) {
 	if raw, ok := c.Chunk(ChunkMotion); ok {
 		if err := m.decodeMotion(raw, lim); err != nil {
 			return nil, err
+		}
+	}
+	if raw, ok := c.Chunk(ChunkMorphs); ok {
+		if err := m.decodeMorphs(raw, lim); err != nil {
+			return nil, fmt.Errorf("model %q: %w", m.Name, err)
 		}
 	}
 	if err := m.Validate(); err != nil {
