@@ -1,9 +1,11 @@
 package gfx
 
 import (
+	"slices"
+	"uuid"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/trogonengine/core/contracts/gfx/ibl"
-	"uuid"
 )
 
 // MeshID names a mesh uploaded with [Renderer.CreateMesh].
@@ -119,6 +121,7 @@ type FramePacket struct {
 	Views       []View
 	Instances   []Instance
 	Palettes    []Palette
+	Joints      []mgl32.Mat4 // named by Palettes
 	Billboards  []Billboard
 	Looks       []ParticleLook // named by Billboard.Look
 	Sun         DirectionalLight
@@ -136,6 +139,7 @@ func (p *FramePacket) Reset() {
 	p.Views = p.Views[:0]
 	p.Instances = p.Instances[:0]
 	p.Palettes = p.Palettes[:0]
+	p.Joints = p.Joints[:0]
 	p.Billboards = p.Billboards[:0]
 	p.Looks = p.Looks[:0]
 	p.Lights = p.Lights[:0]
@@ -257,14 +261,27 @@ type Influence struct {
 	Weights [4]float32
 }
 
-const MaxPaletteJoints = 128
-const MaxPalettes = 64
+// MaxPaletteJoints is the most joints one [Palette] has, and MaxFrameJoints
+// the most that all those of a packet have together. A renderer leaves out
+// what is drawn with a palette past that, and counts it in
+// [RenderStats].JointOverflows.
+const (
+	MaxPaletteJoints = 128
+	MaxFrameJoints   = 1 << 16
+)
 
-// Palette stores joint * inverse-bind matrices for one character. Multiple
-// submeshes can share the same palette without duplicating the upload.
-type Palette struct {
-	Count    uint32
-	Matrices [MaxPaletteJoints]mgl32.Mat4
+// Palette is a range of [FramePacket.Joints]: the matrices joint *
+// inverse-bind of one character. Its submeshes and parts can share it.
+type Palette struct{ First, Count uint32 }
+
+// AddPalette appends a palette of n joints. It returns the number for
+// [Instance.Palette] and the matrices to fill in, which hold anything until
+// then and stay good until the next call.
+func (p *FramePacket) AddPalette(n int) (palette uint32, joints []mgl32.Mat4) {
+	first := len(p.Joints)
+	p.Joints = slices.Grow(p.Joints, n)[:first+n]
+	p.Palettes = append(p.Palettes, Palette{uint32(first), uint32(n)})
+	return uint32(len(p.Palettes)), p.Joints[first:]
 }
 
 // Instance is one mesh drawn with a material, a model transform and a
