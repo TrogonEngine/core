@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.1.0-alpha.5 - 2026-12-16
+
+### Added
+
+- feat: let a game decide the ticks of a frame ([#34](https://github.com/TrogonEngine/core/pull/34))
+- feat: checkpoint the events that wait for the next tick ([#33](https://github.com/TrogonEngine/core/pull/33))
+- feat: add arithmetic that is the same on every processor ([#32](https://github.com/TrogonEngine/core/pull/32))
+- feat(gfx): pack the joints of a frame's characters into one list ([#31](https://github.com/TrogonEngine/core/pull/31))
+- feat(physics): contract for height grounds ([#30](https://github.com/TrogonEngine/core/pull/30))
+- feat(agent): captures can draw a UI screen over the world ([#25](https://github.com/TrogonEngine/core/pull/25))
+- feat(gfx,assets): morph targets and their weights ([#24](https://github.com/TrogonEngine/core/pull/24))
+- feat(agent,ui): selection, transforms and agent halos in the contracts ([#19](https://github.com/TrogonEngine/core/pull/19))
+- feat(physics): joint, motor and break contracts ([#23](https://github.com/TrogonEngine/core/pull/23))
+- feat(gfx): fog, decals and camera lens contracts ([#21](https://github.com/TrogonEngine/core/pull/21))
+- feat(agent): entity lookup, performance, jobs and reload methods ([#20](https://github.com/TrogonEngine/core/pull/20))
+
+### Changed
+
+- docs: demonstrate deterministic stepping and plugin lifetimes ([#35](https://github.com/TrogonEngine/core/pull/35))
+- docs(agent): structural batches have an undo revision, and merges take them ([#27](https://github.com/TrogonEngine/core/pull/27))
+- docs(agent): name the screen parameter in the method list ([#26](https://github.com/TrogonEngine/core/pull/26))
+
+[Full comparison](https://github.com/TrogonEngine/core/compare/v0.1.0-alpha.4...v0.1.0-alpha.5)
+
 ## v0.1.0-alpha.4 - 2026-12-16
 
 ### Breaking changes
