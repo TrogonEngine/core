@@ -113,6 +113,7 @@ type FramePacket struct {
 	Instances   []Instance
 	Palettes    []Palette
 	Billboards  []Billboard
+	Looks       []ParticleLook // named by Billboard.Look
 	Sun         DirectionalLight
 	Lights      []Light
 	Probes      []ProbePlacement
@@ -126,6 +127,7 @@ func (p *FramePacket) Reset() {
 	p.Instances = p.Instances[:0]
 	p.Palettes = p.Palettes[:0]
 	p.Billboards = p.Billboards[:0]
+	p.Looks = p.Looks[:0]
 	p.Lights = p.Lights[:0]
 	p.Probes = p.Probes[:0]
 	p.Sun = DirectionalLight{}
@@ -163,9 +165,10 @@ type View struct {
 }
 
 // Billboard is a transparent quad in world units. Zero axes give a soft
-// camera-facing particle. A surface supplies two orthogonal unit axes
-// and uses uniform opacity. Its layer is negated when seen from behind
-// (the front normal is Right cross Up).
+// camera-facing particle. Up alone, a unit vector, gives a streak: its long
+// side follows Up and it turns around Up to face the camera. A surface
+// supplies two orthogonal unit axes and uses uniform opacity. Its layer is
+// negated when seen from behind (the front normal is Right cross Up).
 type Billboard struct {
 	Position, Center mgl32.Vec3
 	Right, Up        mgl32.Vec3
@@ -173,6 +176,49 @@ type Billboard struct {
 	Color            mgl32.Vec4
 	Emitter          uint32
 	Layer            int32
+	// Look is the index of the look in the packet's Looks, plus one. Zero is
+	// the zero ParticleLook: an unlit soft disc.
+	Look uint32
+	// Age is the share of the particle's life that has passed, Seconds the
+	// time since its birth and Seed a number in [0, 1) that stays with it.
+	// Particle shaders read them.
+	Age, Seconds, Seed float32
+	// Spin turns a camera-facing particle counterclockwise, in radians.
+	Spin float32
+}
+
+// ParticleLook is how billboards are shaded. All billboards of one source
+// usually share one.
+type ParticleLook struct {
+	// Shader names a particle shader added with [ParticleShaders]. Empty is
+	// the built-in soft disc.
+	Shader string
+	// Params are the shader's own settings.
+	Params mgl32.Vec4
+	// Additive adds the colour to what is behind instead of covering it.
+	Additive bool
+	// Light is how much of the colour takes the scene's light, from 0 (all
+	// of it glows by itself) to 1.
+	Light float32
+	// Scatter is how much light passes through, from 0 (a solid surface, dark
+	// on the far side) to 1 (thin smoke, lit the same from every side).
+	Scatter float32
+	// Round bends the lit surface from a flat card (0) to a ball (1).
+	Round float32
+}
+
+// ParticleShaders draws billboards with shaders the program adds. The 3D
+// renderer and the 2D scene both implement it, with the same shader text.
+type ParticleShaders interface {
+	// AddParticleShader compiles the WGSL of one particle shader and makes it
+	// available to [ParticleLook.Shader]. The text defines
+	//
+	//	fn surface(p: Particle) -> Surface
+	//
+	// and may define its own helpers. Adding a name again replaces its text;
+	// when the new text does not compile, the old one stays in use. Call it
+	// between frames.
+	AddParticleShader(name, wgsl string) error
 }
 
 // Influence blends up to four joints. Weights must sum to one.
