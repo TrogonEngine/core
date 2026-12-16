@@ -190,9 +190,9 @@ type Billboard struct {
 // ParticleLook is how billboards are shaded. All billboards of one source
 // usually share one.
 type ParticleLook struct {
-	// Shader names a particle shader added with [ParticleShaders]. Empty is
-	// the built-in soft disc.
-	Shader string
+	// Shader is the [ParticleShaderOf] a shader added with
+	// [ParticleShaders]. Zero is the built-in soft disc.
+	Shader ParticleShader
 	// Params are the shader's own settings.
 	Params mgl32.Vec4
 	// Additive adds the colour to what is behind instead of covering it.
@@ -205,6 +205,23 @@ type ParticleLook struct {
 	Scatter float32
 	// Round bends the lit surface from a flat card (0) to a ball (1).
 	Round float32
+}
+
+// ParticleShader identifies a particle shader by its name. It holds no
+// pointer, so a packet can carry it.
+type ParticleShader uint64
+
+// ParticleShaderOf returns the identifier of a name: its 64-bit FNV-1a hash,
+// or zero for an empty name.
+func ParticleShaderOf(name string) ParticleShader {
+	if name == "" {
+		return 0
+	}
+	h := uint64(14695981039346656037)
+	for i := range len(name) {
+		h = (h ^ uint64(name[i])) * 1099511628211
+	}
+	return ParticleShader(h)
 }
 
 // ParticleShaders draws billboards with shaders the program adds. The 3D
