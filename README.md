@@ -96,6 +96,20 @@ w.SetAt(blink, 1)
 Names that the mesh lacks are ignored, and targets that are not named keep the
 mesh's default weight. An instance shows its 16 strongest weights.
 
+## Same results on every processor
+
+A replay and an online game need the simulation to give the same bits on amd64
+and arm64. Go may fuse `x*y + z` into one instruction that rounds once, and
+does so on arm64, so a simulation:
+
+- writes `float64(x*y) + z`, and converts a product that a function returns;
+- takes `Sin`, `Cos`, `Atan2` and `Hypot` from `core/exact`, not from `math`;
+- does without the `mgl32` functions that sum products, such as `Len`, `Cross`
+  and `Quat.Rotate`.
+
+`exacttest.Check(t, []string{"./..."})` compiles the packages for arm64 and
+fails for each place that breaks these rules.
+
 ## Test
 
 ```sh

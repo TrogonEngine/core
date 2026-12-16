@@ -87,7 +87,7 @@ func (r *Rand) Float64() float64 { return float64(r.Uint64()>>11) / (1 << 53) }
 func (r *Rand) Float32() float32 { return float32(r.Uint64()>>40) / (1 << 24) }
 
 // Range returns a uniformly distributed number in [lo, hi).
-func (r *Rand) Range(lo, hi float64) float64 { return lo + (hi-lo)*r.Float64() }
+func (r *Rand) Range(lo, hi float64) float64 { return lo + float64((hi-lo)*r.Float64()) }
 
 // Bool returns true or false with equal odds.
 func (r *Rand) Bool() bool { return r.Uint64()>>63 == 1 }

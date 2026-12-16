@@ -1,6 +1,8 @@
 package physics
 
 import (
+	"math"
+
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/trogonengine/core/contracts/world"
@@ -26,7 +28,9 @@ func (j *Joint) Attach(self, other world.GlobalTransform) error {
 		j.OtherAnchor = local.Position
 		return nil
 	}
-	j.Length = here.Position.Sub(at(other, j.OtherAnchor).Position).Len()
+	d := here.Position.Sub(at(other, j.OtherAnchor).Position)
+	// Vec3.Len is not the same on every processor.
+	j.Length = float32(math.Sqrt(float64(float32(d[0]*d[0]) + float32(d[1]*d[1]) + float32(d[2]*d[2]))))
 	j.Min, j.Max = j.Length, j.Length
 	return nil
 }
