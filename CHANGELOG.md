@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.0-alpha.4 - 2026-12-16
+
+### Breaking changes
+
+- fix(gfx)!: keep frame packets free of pointers ([#17](https://github.com/TrogonEngine/core/pull/17))
+
+[Full comparison](https://github.com/TrogonEngine/core/compare/v0.1.0-alpha.3...v0.1.0-alpha.4)
+
 ## v0.1.0-alpha.3 - 2026-12-16
 
 ### Breaking changes
