@@ -500,6 +500,14 @@ func TestPoolConcurrentCallers(t *testing.T) {
 	wg.Wait()
 }
 
+func TestDefaultWorkers(t *testing.T) {
+	for _, tc := range []struct{ procs, want int }{{1, 1}, {2, 2}, {3, 2}, {4, 2}, {8, 6}, {20, 18}} {
+		if got := core.DefaultWorkersFor(tc.procs); got != tc.want {
+			t.Errorf("%d processors: %d workers, want %d", tc.procs, got, tc.want)
+		}
+	}
+}
+
 func TestNewPoolArguments(t *testing.T) {
 	if n := core.DefaultWorkers(); n < 1 {
 		t.Fatalf("DefaultWorkers = %d, want at least 1", n)
