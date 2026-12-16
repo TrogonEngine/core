@@ -44,6 +44,10 @@ type Limits struct {
 	MaxLogRecords int `json:"max_log_records"`
 	// MaxFarmSeeds is the most seeds of one sim.farm.
 	MaxFarmSeeds int `json:"max_farm_seeds"`
+	// MaxJobs is the most jobs one session may have running.
+	MaxJobs int `json:"max_jobs"`
+	// JobTimeoutMS is the wall-clock limit of one job.
+	JobTimeoutMS int64 `json:"job_timeout_ms"`
 
 	Calls         Rate `json:"calls"`
 	Commands      Rate `json:"commands"`

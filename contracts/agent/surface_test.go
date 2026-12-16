@@ -123,6 +123,26 @@ var surfaceTypes = map[string]reflect.Type{
 	"WorldListResult":     reflect.TypeFor[agent.WorldListResult](),
 	"WorldParams":         reflect.TypeFor[agent.WorldParams](),
 	"WorldResult":         reflect.TypeFor[agent.WorldResult](),
+
+	// Queries, performance, jobs and reloads.
+	"EntityGetParams":    reflect.TypeFor[agent.EntityGetParams](),
+	"EntityGetResult":    reflect.TypeFor[agent.EntityGetResult](),
+	"Bounds":             reflect.TypeFor[agent.Bounds](),
+	"EntityFindParams":   reflect.TypeFor[agent.EntityFindParams](),
+	"EntityFindResult":   reflect.TypeFor[agent.EntityFindResult](),
+	"PerfStatsParams":    reflect.TypeFor[agent.PerfStatsParams](),
+	"PerfStatsResult":    reflect.TypeFor[agent.PerfStatsResult](),
+	"EngineStats":        reflect.TypeFor[agent.EngineStats](),
+	"PerfHitchParams":    reflect.TypeFor[agent.PerfHitchParams](),
+	"PerfHitchResult":    reflect.TypeFor[agent.PerfHitchResult](),
+	"JobParams":          reflect.TypeFor[agent.JobParams](),
+	"JobInfo":            reflect.TypeFor[agent.JobInfo](),
+	"JobError":           reflect.TypeFor[agent.JobError](),
+	"JobResult":          reflect.TypeFor[agent.JobResult](),
+	"SceneReloadParams":  reflect.TypeFor[agent.SceneReloadParams](),
+	"SceneReloadResult":  reflect.TypeFor[agent.SceneReloadResult](),
+	"AssetsReloadParams": reflect.TypeFor[agent.AssetsReloadParams](),
+	"AssetsReloadResult": reflect.TypeFor[agent.AssetsReloadResult](),
 }
 
 // surface is the locked API surface. Every map is keyed by name; the
