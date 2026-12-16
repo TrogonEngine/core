@@ -435,6 +435,83 @@
           "class": "editor"
         }
       ]
+    },
+    {
+      "id": 13,
+      "name": "physics.body",
+      "package": "github.com/trogonengine/core/contracts/physics",
+      "go_type": "RigidBody",
+      "version": 1,
+      "fingerprint": "80ce02366a7e1701",
+      "fields": [
+        {
+          "id": 1,
+          "name": "mass",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 2,
+          "name": "friction",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 3,
+          "name": "restitution",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 4,
+          "name": "linear_damping",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "angular_damping",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 6,
+          "name": "gravity_scale",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 7,
+          "name": "lock_rotation",
+          "kind": "uint",
+          "class": "authored",
+          "flags": "x|y|z"
+        },
+        {
+          "id": 8,
+          "name": "can_sleep",
+          "kind": "bool",
+          "class": "authored"
+        },
+        {
+          "id": 9,
+          "name": "linear_velocity",
+          "kind": "vec3",
+          "class": "runtime"
+        },
+        {
+          "id": 10,
+          "name": "angular_velocity",
+          "kind": "vec3",
+          "class": "runtime"
+        },
+        {
+          "id": 11,
+          "name": "sleeping",
+          "kind": "bool",
+          "class": "runtime"
+        }
+      ]
     }
   ]
 }

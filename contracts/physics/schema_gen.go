@@ -11,6 +11,7 @@ import (
 const (
 	ColliderComponentID      core.ComponentID = 10
 	CharacterBodyComponentID core.ComponentID = 11
+	RigidBodyComponentID     core.ComponentID = 13
 )
 
 // RegisterSchemas registers the schema of every component in this package
@@ -19,6 +20,7 @@ func RegisterSchemas(r *core.SchemaRegistry) error {
 	for _, s := range []core.ComponentSchema{
 		Collider{}.Schema(),
 		CharacterBody{}.Schema(),
+		RigidBody{}.Schema(),
 	} {
 		if err := r.Register(s); err != nil {
 			return err
@@ -31,7 +33,7 @@ func RegisterSchemas(r *core.SchemaRegistry) error {
 func (Collider) Schema() core.ComponentSchema {
 	return core.ComponentSchema{
 		ID: 10, Name: "physics.collider", Version: 1,
-		Doc: "Collider is a shape at the entity's world.global_transform. Scale scales it: a box and a mesh per axis, a sphere and a capsule by the largest axis.",
+		Doc: "Collider is a shape at the entity's world.global_transform. Scale scales it: a box and a mesh per axis, a sphere and a capsule by the largest axis. An entity with a [RigidBody] too is dynamic, whatever its Motion.",
 		Fields: []core.FieldSchema{
 			{ID: 1, Name: "shape", Kind: core.KindUint, Class: core.Authored, Max: 3, HasMax: true, Enum: "box|sphere|capsule|mesh"},
 			{ID: 2, Name: "center", Kind: core.KindVec3, Class: core.Authored, Unit: "m", Doc: "Center offsets the shape in the entity's local space."},
@@ -41,7 +43,7 @@ func (Collider) Schema() core.ComponentSchema {
 			{ID: 6, Name: "motion", Kind: core.KindUint, Class: core.Authored, Max: 1, HasMax: true, Enum: "static|kinematic"},
 			{ID: 7, Name: "trigger", Kind: core.KindBool, Class: core.Authored, Doc: "Trigger makes the collider report overlaps instead of blocking."},
 			{ID: 8, Name: "layer", Kind: core.KindUint, Class: core.Authored, Doc: "Layer is the layers the collider is on; queries and characters whose", Flags: "layer_1|layer_2|layer_3|layer_4|layer_5|layer_6|layer_7|layer_8|layer_9|layer_10|layer_11|layer_12|layer_13|layer_14|layer_15|layer_16|layer_17|layer_18|layer_19|layer_20|layer_21|layer_22|layer_23|layer_24|layer_25|layer_26|layer_27|layer_28|layer_29|layer_30|layer_31|layer_32"},
-			{ID: 9, Name: "mask", Kind: core.KindUint, Class: core.Authored, Doc: "Mask is, for a trigger, the layers of characters and kinematic bodies it reports.", Flags: "layer_1|layer_2|layer_3|layer_4|layer_5|layer_6|layer_7|layer_8|layer_9|layer_10|layer_11|layer_12|layer_13|layer_14|layer_15|layer_16|layer_17|layer_18|layer_19|layer_20|layer_21|layer_22|layer_23|layer_24|layer_25|layer_26|layer_27|layer_28|layer_29|layer_30|layer_31|layer_32"},
+			{ID: 9, Name: "mask", Kind: core.KindUint, Class: core.Authored, Doc: "Mask is, for a trigger, the layers of characters, kinematic colliders", Flags: "layer_1|layer_2|layer_3|layer_4|layer_5|layer_6|layer_7|layer_8|layer_9|layer_10|layer_11|layer_12|layer_13|layer_14|layer_15|layer_16|layer_17|layer_18|layer_19|layer_20|layer_21|layer_22|layer_23|layer_24|layer_25|layer_26|layer_27|layer_28|layer_29|layer_30|layer_31|layer_32"},
 			{ID: 10, Name: "mesh", Kind: core.KindUUID, Class: core.Authored, Doc: "Mesh is the GUID of the mesh asset of a ShapeMesh collider: usually", Reference: "asset:mesh"},
 		},
 	}
@@ -459,6 +461,224 @@ func (c *CharacterBody) DecodeState(src []byte, classes core.ClassMask) error {
 		}
 		if class == core.Derived || !classes.Has(class) {
 			return core.ClassNotStored("physics.character", d.Field(), class)
+		}
+		if err := c.SetField(d.Field(), d.Value()); err != nil {
+			return err
+		}
+	}
+	return d.Err()
+}
+
+// Schema returns the schema of RigidBody.
+func (RigidBody) Schema() core.ComponentSchema {
+	return core.ComponentSchema{
+		ID: 13, Name: "physics.body", Version: 1,
+		Doc: "RigidBody makes its entity's [Collider] a dynamic body: the physics step moves it by gravity, contacts and its velocity, and writes the entity's position and rotation. The collider is a box, a sphere or a capsule of uniform density, so its centre is the centre of mass. A mesh collider, a trigger, a character and a value out of range are refused; see [Space].Refused.",
+		Fields: []core.FieldSchema{
+			{ID: 1, Name: "mass", Kind: core.KindFloat32, Class: core.Authored, Min: 0.001, HasMin: true, Unit: "kg"},
+			{ID: 2, Name: "friction", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Doc: "Friction is the Coulomb coefficient: the body holds on a slope up to"},
+			{ID: 3, Name: "restitution", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Max: 1, HasMax: true, Doc: "Restitution is the share of an impact's speed the body bounces back"},
+			{ID: 4, Name: "linear_damping", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "1/s"},
+			{ID: 5, Name: "angular_damping", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "1/s"},
+			{ID: 6, Name: "gravity_scale", Kind: core.KindFloat32, Class: core.Authored, Doc: "GravityScale multiplies the world's gravity; see [Space].Gravity."},
+			{ID: 7, Name: "lock_rotation", Kind: core.KindUint, Class: core.Authored, Doc: "LockRotation stops rotation about the body's own axes.", Flags: "x|y|z"},
+			{ID: 8, Name: "can_sleep", Kind: core.KindBool, Class: core.Authored, Doc: "CanSleep lets the body stop being simulated once it and everything"},
+			{ID: 9, Name: "linear_velocity", Kind: core.KindVec3, Class: core.Runtime, Unit: "m/s"},
+			{ID: 10, Name: "angular_velocity", Kind: core.KindVec3, Class: core.Runtime, Unit: "rad/s"},
+			{ID: 11, Name: "sleeping", Kind: core.KindBool, Class: core.Runtime},
+		},
+	}
+}
+
+// GetField returns the value of the field with the given ID, and false
+// if RigidBody has no such field.
+func (c *RigidBody) GetField(id core.FieldID) (core.Value, bool) {
+	switch id {
+	case 1:
+		return core.Float32Value(c.Mass), true
+	case 2:
+		return core.Float32Value(c.Friction), true
+	case 3:
+		return core.Float32Value(c.Restitution), true
+	case 4:
+		return core.Float32Value(c.LinearDamping), true
+	case 5:
+		return core.Float32Value(c.AngularDamping), true
+	case 6:
+		return core.Float32Value(c.GravityScale), true
+	case 7:
+		return core.UintValue(uint64(c.LockRotation)), true
+	case 8:
+		return core.BoolValue(c.CanSleep), true
+	case 9:
+		return core.Vec3Value([3]float32(c.LinearVelocity)), true
+	case 10:
+		return core.Vec3Value([3]float32(c.AngularVelocity)), true
+	case 11:
+		return core.BoolValue(c.Sleeping), true
+	}
+	return core.Value{}, false
+}
+
+// SetField sets the field with the given ID. It fails if RigidBody has no such
+// field, if v is of another kind, or if v does not fit the Go field.
+func (c *RigidBody) SetField(id core.FieldID, v core.Value) error {
+	switch id {
+	case 1:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.body", id, core.KindFloat32, v)
+		}
+		c.Mass = v.Float32()
+		return nil
+	case 2:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.body", id, core.KindFloat32, v)
+		}
+		c.Friction = v.Float32()
+		return nil
+	case 3:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.body", id, core.KindFloat32, v)
+		}
+		c.Restitution = v.Float32()
+		return nil
+	case 4:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.body", id, core.KindFloat32, v)
+		}
+		c.LinearDamping = v.Float32()
+		return nil
+	case 5:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.body", id, core.KindFloat32, v)
+		}
+		c.AngularDamping = v.Float32()
+		return nil
+	case 6:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.body", id, core.KindFloat32, v)
+		}
+		c.GravityScale = v.Float32()
+		return nil
+	case 7:
+		if v.Kind() != core.KindUint {
+			return core.KindMismatch("physics.body", id, core.KindUint, v)
+		}
+		f := core.FieldSchema{ID: 7, Name: "lock_rotation", Kind: core.KindUint, Class: core.Authored, Flags: "x|y|z"}
+		if err := f.ValidateValue(v); err != nil {
+			return err
+		}
+		n := v.Uint()
+		if n > 255 {
+			return core.IntOverflow("physics.body", id, v)
+		}
+		c.LockRotation = uint8(n)
+		return nil
+	case 8:
+		if v.Kind() != core.KindBool {
+			return core.KindMismatch("physics.body", id, core.KindBool, v)
+		}
+		c.CanSleep = v.Bool()
+		return nil
+	case 9:
+		if v.Kind() != core.KindVec3 {
+			return core.KindMismatch("physics.body", id, core.KindVec3, v)
+		}
+		c.LinearVelocity = mgl32.Vec3(v.Vec3())
+		return nil
+	case 10:
+		if v.Kind() != core.KindVec3 {
+			return core.KindMismatch("physics.body", id, core.KindVec3, v)
+		}
+		c.AngularVelocity = mgl32.Vec3(v.Vec3())
+		return nil
+	case 11:
+		if v.Kind() != core.KindBool {
+			return core.KindMismatch("physics.body", id, core.KindBool, v)
+		}
+		c.Sleeping = v.Bool()
+		return nil
+	}
+	return core.UnknownField("physics.body", id)
+}
+
+// HashState feeds the authored and runtime fields of RigidBody to h in field ID
+// order, after the component ID. Editor and derived fields are not
+// simulation state and are left out.
+func (c *RigidBody) HashState(h *core.StateHasher) {
+	h.Uint32(13)
+	h.Value(core.Float32Value(c.Mass))
+	h.Value(core.Float32Value(c.Friction))
+	h.Value(core.Float32Value(c.Restitution))
+	h.Value(core.Float32Value(c.LinearDamping))
+	h.Value(core.Float32Value(c.AngularDamping))
+	h.Value(core.Float32Value(c.GravityScale))
+	h.Value(core.UintValue(uint64(c.LockRotation)))
+	h.Value(core.BoolValue(c.CanSleep))
+	h.Value(core.Vec3Value([3]float32(c.LinearVelocity)))
+	h.Value(core.Vec3Value([3]float32(c.AngularVelocity)))
+	h.Value(core.BoolValue(c.Sleeping))
+}
+
+// AppendState appends the fields of RigidBody whose class is in classes to dst,
+// in the binary field encoding (see core.AppendField). Derived fields are
+// never written.
+func (c *RigidBody) AppendState(dst []byte, classes core.ClassMask) []byte {
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 1, core.Float32Value(c.Mass))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 2, core.Float32Value(c.Friction))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 3, core.Float32Value(c.Restitution))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 4, core.Float32Value(c.LinearDamping))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 5, core.Float32Value(c.AngularDamping))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 6, core.Float32Value(c.GravityScale))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 7, core.UintValue(uint64(c.LockRotation)))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 8, core.BoolValue(c.CanSleep))
+	}
+	if classes.Has(core.Runtime) {
+		dst = core.AppendField(dst, 9, core.Vec3Value([3]float32(c.LinearVelocity)))
+	}
+	if classes.Has(core.Runtime) {
+		dst = core.AppendField(dst, 10, core.Vec3Value([3]float32(c.AngularVelocity)))
+	}
+	if classes.Has(core.Runtime) {
+		dst = core.AppendField(dst, 11, core.BoolValue(c.Sleeping))
+	}
+	return dst
+}
+
+// DecodeState sets the fields held in src, written by AppendState. A field
+// whose class is not in classes, or a derived field, is an error wrapping
+// core.ErrPersistClass: data for one use never carries another use's
+// fields. Unknown field IDs, such as retired fields in old data, are
+// skipped. Fields not in src keep their values.
+func (c *RigidBody) DecodeState(src []byte, classes core.ClassMask) error {
+	d := core.NewFieldDecoder(src)
+	for d.Next() {
+		var class core.PersistenceClass
+		switch d.Field() {
+		case 1, 2, 3, 4, 5, 6, 7, 8:
+			class = core.Authored
+		case 9, 10, 11:
+			class = core.Runtime
+		default:
+			continue
+		}
+		if class == core.Derived || !classes.Has(class) {
+			return core.ClassNotStored("physics.body", d.Field(), class)
 		}
 		if err := c.SetField(d.Field(), d.Value()); err != nil {
 			return err
