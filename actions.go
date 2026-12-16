@@ -7,6 +7,8 @@ import (
 	"io"
 	"math"
 	"math/bits"
+
+	"github.com/trogonengine/core/exact"
 )
 
 // Action is a single button bit local to a compiled ActionMap.
@@ -322,7 +324,7 @@ func (m *ActionMap) Step(in *InputSnapshot, capture InputCapture) ActionSnapshot
 			s.MoveY -= m.axes[y]
 		}
 	}
-	if length := math.Hypot(float64(s.MoveX), float64(s.MoveY)); length > 1 {
+	if length := exact.Hypot(float64(s.MoveX), float64(s.MoveY)); length > 1 {
 		s.MoveX = float32(float64(s.MoveX) / length)
 		s.MoveY = float32(float64(s.MoveY) / length)
 	}
