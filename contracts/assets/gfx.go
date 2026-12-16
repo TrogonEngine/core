@@ -48,8 +48,8 @@ func (t *Texture) TextureData() gfx.TextureData {
 	}
 }
 
-// MeshData returns m as an upload for the renderer, LODs and meshlets
-// included: [StandardLayout]
+// MeshData returns m as an upload for the renderer, LODs, meshlets and morph
+// targets included: [StandardLayout]
 // becomes gfx.MeshPosNormalUVTangent and position plus normal becomes
 // gfx.MeshPosNormal, both without reordering. Other layouts are an
 // [ErrUnsupported] error. Indices widen to 32 bits; submeshes are ranges of
@@ -79,6 +79,7 @@ func (m *Mesh) MeshData() (gfx.MeshData, error) {
 		}
 	}
 	d.Meshlets = m.Meshlets
+	d.Morphs = m.gfxMorphs()
 	for _, l := range m.LODs {
 		idx := make([]uint32, len(l.Indices)/m.IndexFormat.Size())
 		for i := range idx {
