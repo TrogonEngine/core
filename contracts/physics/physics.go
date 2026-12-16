@@ -6,7 +6,7 @@
 //   - gameplay sets a [CharacterBody]'s velocity, gravity included, and
 //     physics stops it going through things;
 //   - physics moves a [RigidBody]: it falls, bounces, slides, stacks and
-//     sleeps.
+//     sleeps. A [Joint] connects it to another, or to anything else.
 //
 // A world's physics lives in its [Space] resource ([SpaceOf]), which the
 // physics plugin installs on every world. The plugin's FixedUpdate system
@@ -16,8 +16,6 @@
 // results (positions, OnFloor, events) after it.
 //
 // Units are metres, kilograms, seconds and radians; +Y is up (§3).
-//
-// Not yet: joints.
 package physics
 
 import (
@@ -113,6 +111,23 @@ type Refused struct {
 	Reason string
 }
 
+// RefusedJoint is a [Joint] the last step left out. Its ends move and
+// collide as if it were not there.
+type RefusedJoint struct {
+	Joint  uuid.UUID // the joint's entity
+	Other  uuid.UUID // its Other
+	Reason string
+}
+
+// JointBreak is a [Joint] that broke during the last step.
+type JointBreak struct {
+	Joint uuid.UUID // the joint's entity
+	Other uuid.UUID // its Other
+	// Force, in N, and Torque, in N·m, are what broke it: the mean over the
+	// tick.
+	Force, Torque float32
+}
+
 // DefaultGravity is a new world's gravity.
 func DefaultGravity() mgl32.Vec3 { return mgl32.Vec3{0, -9.81, 0} }
 
@@ -162,6 +177,13 @@ type Space interface {
 	// Refused returns the rigid bodies the last physics step refused to
 	// simulate and why, sorted by ID. The slice is reused by the next step.
 	Refused() []Refused
+	// RefusedJoints returns the joints the last physics step left out and
+	// why, sorted by ID. A broken joint is not among them. The slice is
+	// reused by the next step.
+	RefusedJoints() []RefusedJoint
+	// Breaks returns the joints that broke during the last physics step,
+	// sorted by ID. The slice is reused by the next step.
+	Breaks() []JointBreak
 	// Gravity returns the acceleration of every [RigidBody], in m/s².
 	// Characters never feel it: their gameplay owns theirs.
 	Gravity() mgl32.Vec3
@@ -174,8 +196,8 @@ type Space interface {
 	// an entity that is not a rigid body by then is dropped. It refuses a
 	// value that is not finite.
 	ApplyImpulse(body uuid.UUID, impulse, point mgl32.Vec3) error
-	// Wake wakes a rigid body, and what it touches, at the next physics
-	// step. Setting its velocity or moving it does too.
+	// Wake wakes a rigid body, and what it touches or is joined to, at the
+	// next physics step. Setting its velocity or moving it does too.
 	Wake(body uuid.UUID)
 	// Loading returns how many mesh colliders wait for their mesh asset.
 	// While any does, the step does not move characters and clears their
