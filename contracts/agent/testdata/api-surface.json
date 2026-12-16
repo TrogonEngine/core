@@ -21,6 +21,9 @@
     "scene.reload": "access=4 mutates=true",
     "schema.commands": "access=3 mutates=false",
     "schema.components": "access=3 mutates=false",
+    "selection.get": "access=3 mutates=false",
+    "selection.set": "access=3 mutates=false",
+    "selection.transform": "access=4 mutates=true",
     "session.close": "access=2 mutates=false",
     "session.list": "access=3 mutates=false",
     "session.open": "access=1 mutates=false",
@@ -78,6 +81,7 @@
     "JobKeepSeconds": "600",
     "JobRunning": "\"running\"",
     "LeaseIdleSeconds": "600",
+    "MaxSelection": "1000",
     "MethodAssetsDelete": "\"assets.delete\"",
     "MethodAssetsDuplicate": "\"assets.duplicate\"",
     "MethodAssetsList": "\"assets.list\"",
@@ -98,6 +102,9 @@
     "MethodSceneReload": "\"scene.reload\"",
     "MethodSchemaCommands": "\"schema.commands\"",
     "MethodSchemaComponents": "\"schema.components\"",
+    "MethodSelectionGet": "\"selection.get\"",
+    "MethodSelectionSet": "\"selection.set\"",
+    "MethodSelectionTransform": "\"selection.transform\"",
     "MethodSessionClose": "\"session.close\"",
     "MethodSessionList": "\"session.list\"",
     "MethodSessionOpen": "\"session.open\"",
@@ -133,6 +140,8 @@
     "OpReparent": "\"reparent\"",
     "OpSet": "\"set\"",
     "OpSpawn": "\"spawn\"",
+    "PivotCenter": "\"center\"",
+    "PivotEach": "\"each\"",
     "PredEq": "\"eq\"",
     "PredExists": "\"exists\"",
     "PredGe": "\"ge\"",
@@ -148,11 +157,20 @@
     "ScopeFiles": "\"files\"",
     "ScopeRead": "\"read\"",
     "ScopeSim": "\"sim\"",
+    "SelectAdd": "\"add\"",
+    "SelectRemove": "\"remove\"",
+    "SelectReplace": "\"replace\"",
+    "SelectToggle": "\"toggle\"",
     "WorldEdit": "iota+0",
     "WorldPIE": "iota+2",
     "WorldWorkspace": "iota+1"
   },
   "types": {
+    "AgentSelection": {
+      "agent_id": "agent.Text",
+      "entities": "[]uuid.UUID",
+      "session": "uint32"
+    },
     "AssetDeleteParams": {
       "asset": "uuid.UUID",
       "path": "string"
@@ -227,6 +245,7 @@
       "replayed": "bool,omitempty",
       "spawned": "int",
       "tick": "uint64,omitempty",
+      "undo_revision": "uint64,omitempty",
       "warnings": "[]agent.Warning,omitempty",
       "world_revision": "uint64"
     },
@@ -654,6 +673,48 @@
       "visible": "*agent.Rect,omitempty",
       "visible_centroid": "*[2]float32,omitempty",
       "visible_pixels": "int,omitempty"
+    },
+    "SelectedEntity": {
+      "entity": "uuid.UUID",
+      "max": "*[3]float32,omitempty",
+      "min": "*[3]float32,omitempty",
+      "name": "agent.Text"
+    },
+    "SelectionGetParams": {
+      "world": "string"
+    },
+    "SelectionResult": {
+      "(Meta)": "embedded",
+      "human": "[]agent.SelectedEntity,omitempty",
+      "method": "string,omitempty",
+      "others": "[]agent.AgentSelection,omitempty",
+      "selection": "[]agent.SelectedEntity"
+    },
+    "SelectionSetParams": {
+      "at": "*[2]int,omitempty",
+      "camera": "*agent.Camera,omitempty",
+      "entities": "[]uuid.UUID,omitempty",
+      "height": "int,omitempty",
+      "mode": "string,omitempty",
+      "rect": "*agent.Rect,omitempty",
+      "width": "int,omitempty",
+      "world": "string"
+    },
+    "SelectionTransformParams": {
+      "dry_run": "bool,omitempty",
+      "entities": "[]uuid.UUID,omitempty",
+      "idempotency_key": "string,omitempty",
+      "label": "string,omitempty",
+      "pivot": "string,omitempty",
+      "pivot_at": "*[3]float32,omitempty",
+      "rotate": "*[4]float32,omitempty",
+      "scale": "*[3]float32,omitempty",
+      "translate": "[3]float32,omitzero",
+      "world": "string"
+    },
+    "SelectionTransformResult": {
+      "(BatchResult)": "embedded",
+      "selection": "[]agent.SelectedEntity"
     },
     "SessionInfo": {
       "agent_id": "agent.Text",

@@ -49,6 +49,8 @@ type Editor struct {
 	LightShadows, LightShadowsMixed bool
 	InspectorFirst                  int
 
+	Halos                      []Halo    // Under the markers and handles.
+	Agents                     *AgentBar // Nil while no agent works here.
 	Markers                    []Marker
 	Recovery                   *RecoveryPanel
 	Conflict                   *ConflictPanel
@@ -267,6 +269,7 @@ type EditorControls struct {
 	Tab, Info, Snap                               image.Rectangle    // Paint only: document tab, viewport pill and snap steps.
 	Filter                                        image.Rectangle    // Hierarchy name filter.
 	EmptyCard                                     image.Rectangle    // Paint only: the hierarchy's empty-state card.
+	AgentBar, AgentPause                          image.Rectangle    // Over the viewport; the button is inside the bar.
 }
 
 // Controls lays out commands in the existing chrome, leaving all viewport
@@ -312,6 +315,7 @@ func (p *Editor) Controls() EditorControls {
 	if p.Playing {
 		return c
 	}
+	c.AgentBar, c.AgentPause = p.agentBar()
 	// Toolbar: tools on the left, then space and snap, Frame on the right.
 	y0, y1 := EditorTop+ViewTabs+5, ViewTop-5
 	tx := view.Min.X + 10
@@ -320,9 +324,9 @@ func (p *Editor) Controls() EditorControls {
 	}
 	tx += 4*34 + 10
 	right := view.Max.X - 10
-	if right-tx >= 100 {
-		c.Space = image.Rect(tx, y0, tx+100, y1)
-		tx += 110
+	if right-tx >= 106 {
+		c.Space = image.Rect(tx, y0, tx+106, y1)
+		tx += 116
 	}
 	if right-tx >= 104 {
 		c.Frame = image.Rect(right-104, y0, right, y1)

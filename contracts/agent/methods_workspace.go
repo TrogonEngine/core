@@ -95,7 +95,8 @@ type MergeResult struct {
 // HistoryUndoParams are history.undo's parameters.
 type HistoryUndoParams struct {
 	World string `json:"world"` // edit:<doc>
-	// Revision names the batch: the revision workspace.merge returned.
+	// Revision names the batch: the revision workspace.merge returned, or
+	// the undo_revision of cmd.batch and selection.transform.
 	Revision uint64 `json:"revision"`
 }
 
