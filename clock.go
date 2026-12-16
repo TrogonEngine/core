@@ -79,8 +79,8 @@ const ErrFrameConfig Error = "core: invalid frame configuration"
 //
 // A Clock is not synchronized. Read and change it on the goroutine that
 // drives the frame, between frames or from a system; other goroutines go
-// through app.Do. The simulation clock is world-scoped state (blueprint §7):
-// until worlds exist the App owns the only one, returned by [App.Clock].
+// through [App.Do]. Play worlds share [App.Clock], except that a step-only
+// world keeps its own tick counter (see [World.Tick]).
 //
 // The zero Clock is at tick 0, running, at [DefaultTickRate] with
 // [DefaultMaxTicksPerFrame] and a time scale of 1.
@@ -167,11 +167,11 @@ func (c *Clock) SetTimeScale(scale float64) error {
 	return nil
 }
 
-// RequestTicks asks for n exact ticks: explicit stepping, as in a paused
-// editor's single-step or a headless run. The following frames run them, at
-// most MaxTicksPerFrame per frame, before any tick that real time brings
-// due, and whether or not the clock is paused. A frame that runs requested
-// ticks ignores its delta. n <= 0 does nothing.
+// RequestTicks asks for n exact ticks, as in a paused editor or a headless
+// run. The clock takes up to MaxTicksPerFrame from the queue each frame,
+// even when paused, ignoring that frame's delta. By default the App runs
+// all ticks due. A custom [TickDriver] decides how many to run after the
+// clock has taken them from the queue. n <= 0 does nothing.
 func (c *Clock) RequestTicks(n int) {
 	if n <= 0 {
 		return
@@ -183,7 +183,7 @@ func (c *Clock) RequestTicks(n int) {
 	c.requested += int64(n)
 }
 
-// RequestedTicks returns how many requested ticks have not run yet.
+// RequestedTicks returns how many requested ticks remain in the clock's queue.
 func (c *Clock) RequestedTicks() int {
 	return int(min(c.requested, math.MaxInt))
 }

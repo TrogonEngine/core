@@ -6,8 +6,9 @@
 // each [Stage]'s [System] values and checks their declared access, the
 // per-tick [EventBus], generational [Handle] values with their [Arena], and
 // [TaskGroup], the only way code outside this package starts a goroutine.
-// The frame driver ([App.Frame], [Clock]) runs the stages once per frame with
-// a fixed-step simulation; at the start of each tick [Input] turns the
+// The frame driver calls [App.Frame] or its separate update and draw halves.
+// [Clock] computes the ticks due. A custom [TickDriver] may run more or fewer.
+// At the start of each tick [Input] turns the
 // events window plugins, replays and agents pushed into that tick's
 // [InputSnapshot]. [Pool] runs data-parallel loops, [DoQueue] runs
 // work from other goroutines at the frame's safe point, and
@@ -24,13 +25,10 @@
 // and its [ErrorCode] values are in errpolicy.go. [NewRedactHandler] wraps
 // a log handler so that tokens and other secrets never reach the log.
 //
-// Rules for this package, enforced by arch_test.go at the repository root and
-// by review:
+// Rules for this package:
 //
 //   - It imports the standard library only (and its own subpackages).
-//   - It holds no package-level mutable state and registers nothing in init().
-//     Plugins are listed explicitly by each composition root under cmd/.
+//   - Each host lists its plugins explicitly when creating an [App]. The
+//     [Text] and [Array] tables are shared across the process.
 //   - It never calls os.Exit or log.Fatal; failures are returned as errors.
-//
-// The design is described in docs/blueprint/02-dependency-dag-plugins.md.
 package core

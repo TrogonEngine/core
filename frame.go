@@ -162,8 +162,8 @@ func (a *App) FrameConfig() FrameConfig {
 // explicit stepping. It is valid from the moment the App exists, so a
 // composition root can pause the clock before the first frame.
 //
-// The clock is world-scoped state. Until worlds exist the App owns the only
-// one.
+// Ordinary play worlds share the App's tick counter. Step-only worlds keep
+// their own counters. See [World.Tick] and [World.RequestTicks].
 func (a *App) Clock() *Clock { return &a.frame.clock }
 
 // Events returns the simulation event bus: the bus that [SystemCtx.Emit]
@@ -178,9 +178,7 @@ func (a *App) Clock() *Clock { return &a.frame.clock }
 // would then swap a bus nobody emits to. And as a resource every emitter
 // would have to declare a write of the same *EventBus, which would make
 // all emitters conflict, when events are exactly the thing that never
-// conflicts. Like the clock, the bus is world-scoped state and moves to its
-// world when worlds exist; systems that go through their SystemCtx will not
-// notice.
+// conflicts.
 func (a *App) Events() *EventBus { return &a.frame.events }
 
 // Input returns the App's input queue and per-tick snapshot. Window,
@@ -323,11 +321,10 @@ func (a *App) Frame(dt time.Duration) error {
 //  1. the safe point: queued requests from outside the frame run here, with
 //     no system running;
 //  2. the PreUpdate stage;
-//  3. the clock is advanced by dt, which decides how many ticks the frame
-//     runs: zero to [Clock.MaxTicksPerFrame] (see [Clock] for the rule);
-//  4. for each tick: the tick counter is incremented, the simulation event
-//     bus is swapped, and the FixedUpdate stage runs. With a [TickDriver] that
-//     one decides;
+//  3. the clock advances and reports zero to [Clock.MaxTicksPerFrame]
+//     ticks due. A custom [TickDriver] may run fewer or more;
+//  4. for each tick the counter advances, the simulation event bus is
+//     swapped and the FixedUpdate stage runs;
 //  5. the Update stage, then the PostUpdate stage, with the frame's
 //     interpolation alpha known.
 //
