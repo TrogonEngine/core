@@ -1,20 +1,21 @@
-// Package physics is the contract of the kinematic collision system
-// (blueprint §8): colliders, a character controller, queries and trigger
-// events. It is not a dynamics engine. Nothing here falls, bounces or
-// stacks; gameplay moves things, and physics stops them going through each
-// other.
+// Package physics is the contract of the collision and dynamics system
+// (blueprint §8): colliders, rigid bodies, a character controller, queries,
+// and trigger and contact events. There are three ways to move:
+//
+//   - gameplay moves a kinematic [Collider] by its transform;
+//   - gameplay sets a [CharacterBody]'s velocity, gravity included, and
+//     physics stops it going through things;
+//   - physics moves a [RigidBody]: it falls, bounces, slides, stacks and
+//     sleeps. A [Joint] connects it to another, or to anything else.
 //
 // A world's physics lives in its [Space] resource ([SpaceOf]), which the
 // physics plugin installs on every world. The plugin's FixedUpdate system
 // "physics.step" runs after transform propagation; it moves every
-// [CharacterBody] by its velocity, then finds trigger overlaps. Gameplay
-// sets velocities before it and reads the results (positions, OnFloor,
-// trigger events) after it.
+// [CharacterBody] by its velocity, then simulates every [RigidBody], then
+// finds trigger overlaps. Gameplay sets velocities before it and reads the
+// results (positions, OnFloor, events) after it.
 //
-// Units are metres, seconds and radians; +Y is up (§3).
-//
-// Not yet: rigid bodies (reserved, see [RigidBody]) and triangle-mesh
-// colliders baked from level geometry.
+// Units are metres, kilograms, seconds and radians; +Y is up (§3).
 package physics
 
 import (
@@ -28,8 +29,9 @@ import (
 // Capability is what the physics plugin provides.
 const Capability core.Capability = "physics"
 
-// SystemStep is the FixedUpdate system that moves characters and finds
-// trigger overlaps. Gameplay that sets velocities runs Before it.
+// SystemStep is the FixedUpdate system that moves characters and rigid
+// bodies and finds trigger overlaps. Gameplay that sets velocities runs
+// Before it.
 const SystemStep = "physics.step"
 
 // AllLayers is a mask that matches every layer.
@@ -54,7 +56,8 @@ type Filter struct {
 	Triggers bool
 }
 
-// TriggerPhase says whether an overlap began, continues or ended.
+// TriggerPhase says whether an overlap or a contact began, continues or
+// ended.
 type TriggerPhase uint8
 
 // Trigger phases.
@@ -77,12 +80,56 @@ func (p TriggerPhase) String() string {
 }
 
 // TriggerEvent is one tick's state of one overlap between a trigger
-// collider and a character or kinematic body.
+// collider and a character, a kinematic collider or a rigid body.
 type TriggerEvent struct {
 	Trigger uuid.UUID // the trigger collider's entity
 	Other   uuid.UUID // the overlapping body’s entity
 	Phase   TriggerPhase
 }
+
+// ContactEvent is one tick's state of the contact between a rigid body and
+// something solid. A sleeping body keeps its contacts but reports none
+// until it wakes.
+type ContactEvent struct {
+	// Body is the rigid body. Other is what it touches; between two rigid
+	// bodies, Body is the one with the lower ID.
+	Body, Other uuid.UUID
+	Phase       TriggerPhase
+	// Point is where the pair presses hardest, Normal the surface normal
+	// there, facing Body. Both are zero in a TriggerExit.
+	Point, Normal mgl32.Vec3
+	// Impulse is the normal impulse of the tick over the whole contact, in
+	// N·s: the weight times the tick's duration for a body at rest, more
+	// for an impact. 0 in a TriggerExit.
+	Impulse float32
+}
+
+// Refused is a [RigidBody] the last step did not simulate. Its Collider, if
+// it has one, still blocks or triggers as if the RigidBody were not there.
+type Refused struct {
+	Body   uuid.UUID
+	Reason string
+}
+
+// RefusedJoint is a [Joint] the last step left out. Its ends move and
+// collide as if it were not there.
+type RefusedJoint struct {
+	Joint  uuid.UUID // the joint's entity
+	Other  uuid.UUID // its Other
+	Reason string
+}
+
+// JointBreak is a [Joint] that broke during the last step.
+type JointBreak struct {
+	Joint uuid.UUID // the joint's entity
+	Other uuid.UUID // its Other
+	// Force, in N, and Torque, in N·m, are what broke it: the mean over the
+	// tick.
+	Force, Torque float32
+}
+
+// DefaultGravity is a new world's gravity.
+func DefaultGravity() mgl32.Vec3 { return mgl32.Vec3{0, -9.81, 0} }
 
 // Space is one world's collision state and queries. Queries see the
 // colliders as of the last physics step: a collider added or moved since
@@ -123,21 +170,45 @@ type Space interface {
 	// Events returns the trigger events of the last physics step, sorted
 	// by trigger ID then other ID. The slice is reused by the next step.
 	Events() []TriggerEvent
+	// Contacts returns the rigid bodies' contact events of the last
+	// physics step, sorted by Body then Other. The slice is reused by the
+	// next step.
+	Contacts() []ContactEvent
+	// Refused returns the rigid bodies the last physics step refused to
+	// simulate and why, sorted by ID. The slice is reused by the next step.
+	Refused() []Refused
+	// RefusedJoints returns the joints the last physics step left out and
+	// why, sorted by ID. A broken joint is not among them. The slice is
+	// reused by the next step.
+	RefusedJoints() []RefusedJoint
+	// Breaks returns the joints that broke during the last physics step,
+	// sorted by ID. The slice is reused by the next step.
+	Breaks() []JointBreak
+	// Gravity returns the acceleration of every [RigidBody], in m/s².
+	// Characters never feel it: their gameplay owns theirs.
+	Gravity() mgl32.Vec3
+	// SetGravity sets it, from the next physics step. It is world state:
+	// checkpoints keep it, world files do not. It refuses a value that is
+	// not finite.
+	SetGravity(g mgl32.Vec3) error
+	// ApplyImpulse adds an impulse in N·s at a world point to a rigid body
+	// at the start of the next physics step, and wakes it. An impulse for
+	// an entity that is not a rigid body by then is dropped. It refuses a
+	// value that is not finite.
+	ApplyImpulse(body uuid.UUID, impulse, point mgl32.Vec3) error
+	// Wake wakes a rigid body, and what it touches or is joined to, at the
+	// next physics step. Setting its velocity or moving it does too.
+	Wake(body uuid.UUID)
 	// Loading returns how many mesh colliders wait for their mesh asset.
 	// While any does, the step does not move characters and clears their
-	// Velocity, so nothing falls through a level that is still loading.
+	// Velocity, and holds rigid bodies where they are, so nothing falls
+	// through a level that is still loading.
 	// A deterministic run waits for 0 before its first tick.
 	Loading() int
 }
 
 // SpaceOf returns a world's Space.
 func SpaceOf(w *core.World) (Space, bool) { return w.Resource[Space]() }
-
-// RigidBody is reserved for a dynamics engine (blueprint §8). Nothing
-// implements it in Stage A.
-type RigidBody interface {
-	reserved()
-}
 
 // Crushed identifies a blocked push. Gameplay decides whether the moving
 // collider reverses, stops or respawns the character.

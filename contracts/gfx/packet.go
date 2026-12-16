@@ -108,15 +108,22 @@ type FramePacket struct {
 	Alpha float32 // interpolation alpha the transforms were blended with
 	// Revision is the world revision the packet was extracted from.
 	// [Renderer.Settled] answers for a revision.
-	Revision    uint64
+	Revision uint64
+	// Elapsed is the real time of the frame that filled the packet, in
+	// seconds. Auto exposure moves by it each time the packet is drawn; 0
+	// holds it still.
+	Elapsed     float32
 	Views       []View
 	Instances   []Instance
 	Palettes    []Palette
 	Billboards  []Billboard
+	Looks       []ParticleLook // named by Billboard.Look
 	Sun         DirectionalLight
 	Lights      []Light
 	Probes      []ProbePlacement
 	Environment Environment
+	Fog         Fog
+	Decals      []Decal
 }
 
 // Reset empties the packet and keeps its capacity.
@@ -126,10 +133,12 @@ func (p *FramePacket) Reset() {
 	p.Instances = p.Instances[:0]
 	p.Palettes = p.Palettes[:0]
 	p.Billboards = p.Billboards[:0]
+	p.Looks = p.Looks[:0]
 	p.Lights = p.Lights[:0]
 	p.Probes = p.Probes[:0]
 	p.Sun = DirectionalLight{}
 	p.Environment = Environment{}
+	p.Elapsed, p.Fog, p.Decals = 0, Fog{}, p.Decals[:0]
 }
 
 // ViewTarget says where a view is drawn.
@@ -160,12 +169,14 @@ type View struct {
 	View          mgl32.Mat4 // world to view
 	Proj          mgl32.Mat4 // view to clip; use PerspectiveReverseZ
 	Clear         Color
+	Lens          Lens
 }
 
 // Billboard is a transparent quad in world units. Zero axes give a soft
-// camera-facing particle. A surface supplies two orthogonal unit axes
-// and uses uniform opacity. Its layer is negated when seen from behind
-// (the front normal is Right cross Up).
+// camera-facing particle. Up alone, a unit vector, gives a streak: its long
+// side follows Up and it turns around Up to face the camera. A surface
+// supplies two orthogonal unit axes and uses uniform opacity. Its layer is
+// negated when seen from behind (the front normal is Right cross Up).
 type Billboard struct {
 	Position, Center mgl32.Vec3
 	Right, Up        mgl32.Vec3
@@ -173,6 +184,66 @@ type Billboard struct {
 	Color            mgl32.Vec4
 	Emitter          uint32
 	Layer            int32
+	// Look is the index of the look in the packet's Looks, plus one. Zero is
+	// the zero ParticleLook: an unlit soft disc.
+	Look uint32
+	// Age is the share of the particle's life that has passed, Seconds the
+	// time since its birth and Seed a number in [0, 1) that stays with it.
+	// Particle shaders read them.
+	Age, Seconds, Seed float32
+	// Spin turns a camera-facing particle counterclockwise, in radians.
+	Spin float32
+}
+
+// ParticleLook is how billboards are shaded. All billboards of one source
+// usually share one.
+type ParticleLook struct {
+	// Shader is the [ParticleShaderOf] a shader added with
+	// [ParticleShaders]. Zero is the built-in soft disc.
+	Shader ParticleShader
+	// Params are the shader's own settings.
+	Params mgl32.Vec4
+	// Additive adds the colour to what is behind instead of covering it.
+	Additive bool
+	// Light is how much of the colour takes the scene's light, from 0 (all
+	// of it glows by itself) to 1.
+	Light float32
+	// Scatter is how much light passes through, from 0 (a solid surface, dark
+	// on the far side) to 1 (thin smoke, lit the same from every side).
+	Scatter float32
+	// Round bends the lit surface from a flat card (0) to a ball (1).
+	Round float32
+}
+
+// ParticleShader identifies a particle shader by its name. It holds no
+// pointer, so a packet can carry it.
+type ParticleShader uint64
+
+// ParticleShaderOf returns the identifier of a name: its 64-bit FNV-1a hash,
+// or zero for an empty name.
+func ParticleShaderOf(name string) ParticleShader {
+	if name == "" {
+		return 0
+	}
+	h := uint64(14695981039346656037)
+	for i := range len(name) {
+		h = (h ^ uint64(name[i])) * 1099511628211
+	}
+	return ParticleShader(h)
+}
+
+// ParticleShaders draws billboards with shaders the program adds. The 3D
+// renderer and the 2D scene both implement it, with the same shader text.
+type ParticleShaders interface {
+	// AddParticleShader compiles the WGSL of one particle shader and makes it
+	// available to [ParticleLook.Shader]. The text defines
+	//
+	//	fn surface(p: Particle) -> Surface
+	//
+	// and may define its own helpers. Adding a name again replaces its text;
+	// when the new text does not compile, the old one stays in use. Call it
+	// between frames.
+	AddParticleShader(name, wgsl string) error
 }
 
 // Influence blends up to four joints. Weights must sum to one.

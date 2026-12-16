@@ -202,6 +202,7 @@ type RenderStats struct {
 	// Memory is VRAM by asset type against the budget (§6).
 	Memory  MemoryStats
 	Lights  LightStats
+	Decals  DecalStats
 	Shaders ShaderStats
 	// ProbeCaptures counts room probes and environments captured.
 	ProbeCaptures uint64

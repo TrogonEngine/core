@@ -49,17 +49,31 @@ type Sound struct {
 	Bus       Bus
 	Priority  int
 	Spatial   bool
+
+	// Speed scales the playback rate and pitch, from 1/16 to 16. Zero means 1
+	// and a negative value is invalid. A Stream is asked for a rate scaled by 1/Speed.
+	Speed float32
+	// Send is the level fed to a room's reverb, 0 to 1. A Spatial sound
+	// uses the room of its Pose and any other sound the listener's room.
+	Send float32
+	// FadeIn and FadeOut are in seconds, up to 60. The zero value keeps
+	// the mixer's own short ramp. A fading sound competes for a voice with
+	// the level it has at the moment.
+	FadeIn, FadeOut float32
 }
 type Kind uint8
 
+// Each command reads the fields listed beside it, plus Kind and Tick.
 const (
-	Play Kind = iota
-	Stop
-	Move
-	Listener
-	Levels
-	Door
-	Pause
+	Play      Kind = iota // ID, Sound
+	Stop                  // ID, and Sound.FadeOut to override the one given to Play
+	Move                  // ID, and Pose, Gain, Speed and Send of Sound
+	Listener              // Sound.Pose
+	Levels                // Gains
+	Door                  // From, To, Closed
+	Pause                 // Paused
+	SetChain              // Bus, Chain: replaces every effect of the bus
+	SetReverb             // Room, Reverb
 )
 
 type Command struct {
@@ -71,5 +85,9 @@ type Command struct {
 	From, To uint8
 	Closed   bool
 	Paused   bool
+	Bus      Bus
+	Chain    Chain
+	Room     uint8
+	Reverb   Reverb
 }
 type Output interface{ Submit(Command) bool }

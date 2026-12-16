@@ -435,6 +435,369 @@
           "class": "editor"
         }
       ]
+    },
+    {
+      "id": 13,
+      "name": "physics.body",
+      "package": "github.com/trogonengine/core/contracts/physics",
+      "go_type": "RigidBody",
+      "version": 1,
+      "fingerprint": "80ce02366a7e1701",
+      "fields": [
+        {
+          "id": 1,
+          "name": "mass",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 2,
+          "name": "friction",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 3,
+          "name": "restitution",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 4,
+          "name": "linear_damping",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "angular_damping",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 6,
+          "name": "gravity_scale",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 7,
+          "name": "lock_rotation",
+          "kind": "uint",
+          "class": "authored",
+          "flags": "x|y|z"
+        },
+        {
+          "id": 8,
+          "name": "can_sleep",
+          "kind": "bool",
+          "class": "authored"
+        },
+        {
+          "id": 9,
+          "name": "linear_velocity",
+          "kind": "vec3",
+          "class": "runtime"
+        },
+        {
+          "id": 10,
+          "name": "angular_velocity",
+          "kind": "vec3",
+          "class": "runtime"
+        },
+        {
+          "id": 11,
+          "name": "sleeping",
+          "kind": "bool",
+          "class": "runtime"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "physics.joint",
+      "package": "github.com/trogonengine/core/contracts/physics",
+      "go_type": "Joint",
+      "version": 1,
+      "fingerprint": "05cb4a93070781c3",
+      "fields": [
+        {
+          "id": 1,
+          "name": "kind",
+          "kind": "uint",
+          "class": "authored",
+          "enum": "fixed|ball|hinge|slider|distance"
+        },
+        {
+          "id": 2,
+          "name": "other",
+          "kind": "uuid",
+          "class": "authored",
+          "reference": "entity"
+        },
+        {
+          "id": 3,
+          "name": "anchor",
+          "kind": "vec3",
+          "class": "authored"
+        },
+        {
+          "id": 4,
+          "name": "other_anchor",
+          "kind": "vec3",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "axis",
+          "kind": "vec3",
+          "class": "authored"
+        },
+        {
+          "id": 6,
+          "name": "rest",
+          "kind": "quat",
+          "class": "authored"
+        },
+        {
+          "id": 7,
+          "name": "limited",
+          "kind": "bool",
+          "class": "authored"
+        },
+        {
+          "id": 8,
+          "name": "min",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 9,
+          "name": "max",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 10,
+          "name": "swing",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 11,
+          "name": "length",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 12,
+          "name": "frequency",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 13,
+          "name": "damping",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 14,
+          "name": "motor",
+          "kind": "uint",
+          "class": "authored",
+          "enum": "off|speed|position"
+        },
+        {
+          "id": 15,
+          "name": "target",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 16,
+          "name": "max_force",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 17,
+          "name": "break_force",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 18,
+          "name": "break_torque",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 19,
+          "name": "collide",
+          "kind": "bool",
+          "class": "authored"
+        },
+        {
+          "id": 20,
+          "name": "broken",
+          "kind": "bool",
+          "class": "runtime"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "gfx.fog",
+      "package": "github.com/trogonengine/core/contracts/gfx",
+      "go_type": "SceneFog",
+      "version": 1,
+      "fingerprint": "21c163d8e8a301f2",
+      "fields": [
+        {
+          "id": 1,
+          "name": "color",
+          "kind": "vec3",
+          "class": "authored",
+          "colour": true
+        },
+        {
+          "id": 2,
+          "name": "density",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 3,
+          "name": "falloff",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 4,
+          "name": "start",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "max_opacity",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 6,
+          "name": "sun",
+          "kind": "float32",
+          "class": "authored"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "gfx.decal",
+      "package": "github.com/trogonengine/core/contracts/gfx",
+      "go_type": "SceneDecal",
+      "version": 1,
+      "fingerprint": "a2b7ea4d3099610c",
+      "fields": [
+        {
+          "id": 1,
+          "name": "material",
+          "kind": "uuid",
+          "class": "authored",
+          "reference": "asset:material"
+        },
+        {
+          "id": 2,
+          "name": "size",
+          "kind": "vec3",
+          "class": "authored"
+        },
+        {
+          "id": 3,
+          "name": "color",
+          "kind": "vec4",
+          "class": "authored",
+          "colour": true
+        },
+        {
+          "id": 4,
+          "name": "max_angle",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "order",
+          "kind": "int",
+          "class": "authored"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "name": "gfx.lens",
+      "package": "github.com/trogonengine/core/contracts/gfx",
+      "go_type": "SceneLens",
+      "version": 1,
+      "fingerprint": "fb5016dcfc665fa8",
+      "fields": [
+        {
+          "id": 1,
+          "name": "auto_exposure",
+          "kind": "bool",
+          "class": "authored"
+        },
+        {
+          "id": 2,
+          "name": "min_ev",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 3,
+          "name": "max_ev",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 4,
+          "name": "speed_up",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 5,
+          "name": "speed_down",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 6,
+          "name": "vignette",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 7,
+          "name": "grain",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 8,
+          "name": "f_stop",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 9,
+          "name": "focus_distance",
+          "kind": "float32",
+          "class": "authored"
+        }
+      ]
     }
   ]
 }
