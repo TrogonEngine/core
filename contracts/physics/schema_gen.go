@@ -12,6 +12,7 @@ const (
 	ColliderComponentID      core.ComponentID = 10
 	CharacterBodyComponentID core.ComponentID = 11
 	RigidBodyComponentID     core.ComponentID = 13
+	JointComponentID         core.ComponentID = 14
 )
 
 // RegisterSchemas registers the schema of every component in this package
@@ -21,6 +22,7 @@ func RegisterSchemas(r *core.SchemaRegistry) error {
 		Collider{}.Schema(),
 		CharacterBody{}.Schema(),
 		RigidBody{}.Schema(),
+		Joint{}.Schema(),
 	} {
 		if err := r.Register(s); err != nil {
 			return err
@@ -679,6 +681,350 @@ func (c *RigidBody) DecodeState(src []byte, classes core.ClassMask) error {
 		}
 		if class == core.Derived || !classes.Has(class) {
 			return core.ClassNotStored("physics.body", d.Field(), class)
+		}
+		if err := c.SetField(d.Field(), d.Value()); err != nil {
+			return err
+		}
+	}
+	return d.Err()
+}
+
+// Schema returns the schema of Joint.
+func (Joint) Schema() core.ComponentSchema {
+	return core.ComponentSchema{
+		ID: 14, Name: "physics.joint", Version: 1,
+		Doc: "Joint connects its entity to another one, or to the world. At least one of the two is a simulated [RigidBody]. The other end may be one too, or a static or kinematic [Collider], a [CharacterBody] or anything else with a transform: the joint cannot move that, and follows where it goes; a move of more than 2 m in one tick is a teleport. An entity without a body of its own, below one in the hierarchy, is a place on that body.",
+		Fields: []core.FieldSchema{
+			{ID: 1, Name: "kind", Kind: core.KindUint, Class: core.Authored, Max: 4, HasMax: true, Enum: "fixed|ball|hinge|slider|distance"},
+			{ID: 2, Name: "other", Kind: core.KindUUID, Class: core.Authored, Doc: "Other is the entity at the other end; the zero UUID is the world, whose", Reference: "entity"},
+			{ID: 3, Name: "anchor", Kind: core.KindVec3, Class: core.Authored, Unit: "m", Doc: "Anchor is the joint's place on the entity, at most 100 m away on a body."},
+			{ID: 4, Name: "other_anchor", Kind: core.KindVec3, Class: core.Authored, Unit: "m", Doc: "OtherAnchor is its place on Other."},
+			{ID: 5, Name: "axis", Kind: core.KindVec3, Class: core.Authored, Doc: "Axis is what a hinge turns about, a slider moves along and a ball"},
+			{ID: 6, Name: "rest", Kind: core.KindQuat, Class: core.Authored, Min: -1, HasMin: true, Max: 1, HasMax: true, Doc: "Rest is the entity's rotation relative to Other at rest: where a fixed"},
+			{ID: 7, Name: "limited", Kind: core.KindBool, Class: core.Authored, Doc: "Limited turns on the limits of a ball joint, a hinge or a slider. Those"},
+			{ID: 8, Name: "min", Kind: core.KindFloat32, Class: core.Authored, Doc: "Min and Max are the limits: radians from -π to π of a hinge's angle or"},
+			{ID: 9, Name: "max", Kind: core.KindFloat32, Class: core.Authored},
+			{ID: 10, Name: "swing", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Max: 3.1416, HasMax: true, Unit: "rad", Doc: "Swing is how far a ball joint's Axis leans from rest, any way."},
+			{ID: 11, Name: "length", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "m", Doc: "Length is the rest length of a distance joint's spring."},
+			{ID: 12, Name: "frequency", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "Hz", Doc: "Frequency is how fast a distance joint's spring or a position motor"},
+			{ID: 13, Name: "damping", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Doc: "Damping is the spring's damping ratio: 0 swings on, from 1 it comes to"},
+			{ID: 14, Name: "motor", Kind: core.KindUint, Class: core.Authored, Max: 2, HasMax: true, Doc: "Motor drives a hinge or a slider.", Enum: "off|speed|position"},
+			{ID: 15, Name: "target", Kind: core.KindFloat32, Class: core.Authored, Doc: "Target is the motor's speed (rad/s or m/s) or position (rad or m)."},
+			{ID: 16, Name: "max_force", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Doc: "MaxForce is the most the motor gives: N·m on a hinge, N on a slider."},
+			{ID: 17, Name: "break_force", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "N", Doc: "BreakForce and BreakTorque are what the joint withstands, as the mean"},
+			{ID: 18, Name: "break_torque", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "N·m"},
+			{ID: 19, Name: "collide", Kind: core.KindBool, Class: core.Authored, Doc: "Collide lets the two ends collide with each other."},
+			{ID: 20, Name: "broken", Kind: core.KindBool, Class: core.Runtime, Doc: "Broken is set when the joint breaks; see [Space].Breaks. A broken joint"},
+		},
+	}
+}
+
+// GetField returns the value of the field with the given ID, and false
+// if Joint has no such field.
+func (c *Joint) GetField(id core.FieldID) (core.Value, bool) {
+	switch id {
+	case 1:
+		return core.UintValue(uint64(c.Kind)), true
+	case 2:
+		return core.UUIDValue(c.Other), true
+	case 3:
+		return core.Vec3Value([3]float32(c.Anchor)), true
+	case 4:
+		return core.Vec3Value([3]float32(c.OtherAnchor)), true
+	case 5:
+		return core.Vec3Value([3]float32(c.Axis)), true
+	case 6:
+		return core.QuatValue([4]float32{c.Rest.V[0], c.Rest.V[1], c.Rest.V[2], c.Rest.W}), true
+	case 7:
+		return core.BoolValue(c.Limited), true
+	case 8:
+		return core.Float32Value(c.Min), true
+	case 9:
+		return core.Float32Value(c.Max), true
+	case 10:
+		return core.Float32Value(c.Swing), true
+	case 11:
+		return core.Float32Value(c.Length), true
+	case 12:
+		return core.Float32Value(c.Frequency), true
+	case 13:
+		return core.Float32Value(c.Damping), true
+	case 14:
+		return core.UintValue(uint64(c.Motor)), true
+	case 15:
+		return core.Float32Value(c.Target), true
+	case 16:
+		return core.Float32Value(c.MaxForce), true
+	case 17:
+		return core.Float32Value(c.BreakForce), true
+	case 18:
+		return core.Float32Value(c.BreakTorque), true
+	case 19:
+		return core.BoolValue(c.Collide), true
+	case 20:
+		return core.BoolValue(c.Broken), true
+	}
+	return core.Value{}, false
+}
+
+// SetField sets the field with the given ID. It fails if Joint has no such
+// field, if v is of another kind, or if v does not fit the Go field.
+func (c *Joint) SetField(id core.FieldID, v core.Value) error {
+	switch id {
+	case 1:
+		if v.Kind() != core.KindUint {
+			return core.KindMismatch("physics.joint", id, core.KindUint, v)
+		}
+		f := core.FieldSchema{ID: 1, Name: "kind", Kind: core.KindUint, Class: core.Authored, Max: 4, HasMax: true, Enum: "fixed|ball|hinge|slider|distance"}
+		if err := f.ValidateValue(v); err != nil {
+			return err
+		}
+		n := v.Uint()
+		if n > 255 {
+			return core.IntOverflow("physics.joint", id, v)
+		}
+		c.Kind = uint8(n)
+		return nil
+	case 2:
+		if v.Kind() != core.KindUUID {
+			return core.KindMismatch("physics.joint", id, core.KindUUID, v)
+		}
+		c.Other = v.UUID()
+		return nil
+	case 3:
+		if v.Kind() != core.KindVec3 {
+			return core.KindMismatch("physics.joint", id, core.KindVec3, v)
+		}
+		c.Anchor = mgl32.Vec3(v.Vec3())
+		return nil
+	case 4:
+		if v.Kind() != core.KindVec3 {
+			return core.KindMismatch("physics.joint", id, core.KindVec3, v)
+		}
+		c.OtherAnchor = mgl32.Vec3(v.Vec3())
+		return nil
+	case 5:
+		if v.Kind() != core.KindVec3 {
+			return core.KindMismatch("physics.joint", id, core.KindVec3, v)
+		}
+		c.Axis = mgl32.Vec3(v.Vec3())
+		return nil
+	case 6:
+		if v.Kind() != core.KindQuat {
+			return core.KindMismatch("physics.joint", id, core.KindQuat, v)
+		}
+		q := v.Quat()
+		c.Rest = mgl32.Quat{W: q[3], V: mgl32.Vec3{q[0], q[1], q[2]}}
+		return nil
+	case 7:
+		if v.Kind() != core.KindBool {
+			return core.KindMismatch("physics.joint", id, core.KindBool, v)
+		}
+		c.Limited = v.Bool()
+		return nil
+	case 8:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.Min = v.Float32()
+		return nil
+	case 9:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.Max = v.Float32()
+		return nil
+	case 10:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.Swing = v.Float32()
+		return nil
+	case 11:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.Length = v.Float32()
+		return nil
+	case 12:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.Frequency = v.Float32()
+		return nil
+	case 13:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.Damping = v.Float32()
+		return nil
+	case 14:
+		if v.Kind() != core.KindUint {
+			return core.KindMismatch("physics.joint", id, core.KindUint, v)
+		}
+		f := core.FieldSchema{ID: 14, Name: "motor", Kind: core.KindUint, Class: core.Authored, Max: 2, HasMax: true, Enum: "off|speed|position"}
+		if err := f.ValidateValue(v); err != nil {
+			return err
+		}
+		n := v.Uint()
+		if n > 255 {
+			return core.IntOverflow("physics.joint", id, v)
+		}
+		c.Motor = uint8(n)
+		return nil
+	case 15:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.Target = v.Float32()
+		return nil
+	case 16:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.MaxForce = v.Float32()
+		return nil
+	case 17:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.BreakForce = v.Float32()
+		return nil
+	case 18:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("physics.joint", id, core.KindFloat32, v)
+		}
+		c.BreakTorque = v.Float32()
+		return nil
+	case 19:
+		if v.Kind() != core.KindBool {
+			return core.KindMismatch("physics.joint", id, core.KindBool, v)
+		}
+		c.Collide = v.Bool()
+		return nil
+	case 20:
+		if v.Kind() != core.KindBool {
+			return core.KindMismatch("physics.joint", id, core.KindBool, v)
+		}
+		c.Broken = v.Bool()
+		return nil
+	}
+	return core.UnknownField("physics.joint", id)
+}
+
+// HashState feeds the authored and runtime fields of Joint to h in field ID
+// order, after the component ID. Editor and derived fields are not
+// simulation state and are left out.
+func (c *Joint) HashState(h *core.StateHasher) {
+	h.Uint32(14)
+	h.Value(core.UintValue(uint64(c.Kind)))
+	h.Value(core.UUIDValue(c.Other))
+	h.Value(core.Vec3Value([3]float32(c.Anchor)))
+	h.Value(core.Vec3Value([3]float32(c.OtherAnchor)))
+	h.Value(core.Vec3Value([3]float32(c.Axis)))
+	h.Value(core.QuatValue([4]float32{c.Rest.V[0], c.Rest.V[1], c.Rest.V[2], c.Rest.W}))
+	h.Value(core.BoolValue(c.Limited))
+	h.Value(core.Float32Value(c.Min))
+	h.Value(core.Float32Value(c.Max))
+	h.Value(core.Float32Value(c.Swing))
+	h.Value(core.Float32Value(c.Length))
+	h.Value(core.Float32Value(c.Frequency))
+	h.Value(core.Float32Value(c.Damping))
+	h.Value(core.UintValue(uint64(c.Motor)))
+	h.Value(core.Float32Value(c.Target))
+	h.Value(core.Float32Value(c.MaxForce))
+	h.Value(core.Float32Value(c.BreakForce))
+	h.Value(core.Float32Value(c.BreakTorque))
+	h.Value(core.BoolValue(c.Collide))
+	h.Value(core.BoolValue(c.Broken))
+}
+
+// AppendState appends the fields of Joint whose class is in classes to dst,
+// in the binary field encoding (see core.AppendField). Derived fields are
+// never written.
+func (c *Joint) AppendState(dst []byte, classes core.ClassMask) []byte {
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 1, core.UintValue(uint64(c.Kind)))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 2, core.UUIDValue(c.Other))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 3, core.Vec3Value([3]float32(c.Anchor)))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 4, core.Vec3Value([3]float32(c.OtherAnchor)))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 5, core.Vec3Value([3]float32(c.Axis)))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 6, core.QuatValue([4]float32{c.Rest.V[0], c.Rest.V[1], c.Rest.V[2], c.Rest.W}))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 7, core.BoolValue(c.Limited))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 8, core.Float32Value(c.Min))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 9, core.Float32Value(c.Max))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 10, core.Float32Value(c.Swing))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 11, core.Float32Value(c.Length))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 12, core.Float32Value(c.Frequency))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 13, core.Float32Value(c.Damping))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 14, core.UintValue(uint64(c.Motor)))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 15, core.Float32Value(c.Target))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 16, core.Float32Value(c.MaxForce))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 17, core.Float32Value(c.BreakForce))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 18, core.Float32Value(c.BreakTorque))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 19, core.BoolValue(c.Collide))
+	}
+	if classes.Has(core.Runtime) {
+		dst = core.AppendField(dst, 20, core.BoolValue(c.Broken))
+	}
+	return dst
+}
+
+// DecodeState sets the fields held in src, written by AppendState. A field
+// whose class is not in classes, or a derived field, is an error wrapping
+// core.ErrPersistClass: data for one use never carries another use's
+// fields. Unknown field IDs, such as retired fields in old data, are
+// skipped. Fields not in src keep their values.
+func (c *Joint) DecodeState(src []byte, classes core.ClassMask) error {
+	d := core.NewFieldDecoder(src)
+	for d.Next() {
+		var class core.PersistenceClass
+		switch d.Field() {
+		case 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19:
+			class = core.Authored
+		case 20:
+			class = core.Runtime
+		default:
+			continue
+		}
+		if class == core.Derived || !classes.Has(class) {
+			return core.ClassNotStored("physics.joint", d.Field(), class)
 		}
 		if err := c.SetField(d.Field(), d.Value()); err != nil {
 			return err

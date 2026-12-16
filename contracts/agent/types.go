@@ -44,6 +44,10 @@ type Limits struct {
 	MaxLogRecords int `json:"max_log_records"`
 	// MaxFarmSeeds is the most seeds of one sim.farm.
 	MaxFarmSeeds int `json:"max_farm_seeds"`
+	// MaxJobs is the most jobs one session may have running.
+	MaxJobs int `json:"max_jobs"`
+	// JobTimeoutMS is the wall-clock limit of one job.
+	JobTimeoutMS int64 `json:"job_timeout_ms"`
 
 	Calls         Rate `json:"calls"`
 	Commands      Rate `json:"commands"`
@@ -334,6 +338,10 @@ type BatchResult struct {
 	Fields    int      `json:"fields"`
 	Diff      []Change `json:"diff,omitempty"` // for a dry run
 	Revision  uint64   `json:"world_revision"`
+	// Undo is the revision history.undo takes to take the batch back. Only
+	// a batch of set commands on an open document has one; it is also what
+	// doc.save keeps.
+	Undo uint64 `json:"undo_revision,omitempty"`
 	// PlanToken is set by a dry run of a batch that needs one to apply:
 	// send the same batch with it.
 	PlanToken string `json:"plan_token,omitempty"`
