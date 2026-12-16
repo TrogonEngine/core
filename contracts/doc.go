@@ -3,7 +3,6 @@
 // plugins that must never import each other.
 //
 // Packages under contracts/ import only the standard library, core/ and
-// github.com/go-gl/mathgl. arch_test.go at the repository root enforces this.
-//
-// See docs/blueprint/02-dependency-dag-plugins.md.
+// github.com/go-gl/mathgl. A plugin can require a capability defined here
+// without depending on the module that provides it.
 package contracts

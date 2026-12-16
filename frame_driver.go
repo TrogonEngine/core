@@ -33,7 +33,7 @@ import (
 //     creates the GPU device inside its own loop (gogpu): its driver
 //     takes an App that has not been started, starts it once the host is
 //     ready, shuts it down before the host releases the device, and says
-//     so in its documentation (plugins/window).
+//     so in its documentation.
 //   - The halves never overlap, and no half is called from inside a system.
 //     They may run on different goroutines or OS threads only if something
 //     orders them (a host whose main thread waits for its render thread
@@ -65,14 +65,13 @@ type FrameDriver interface {
 // same amount. Tests, tools and headless runs use it; because the App reads
 // no clock of its own, a run driven this way is the same every time.
 //
-// The zero ManualDriver steps exactly one tick per frame, without end.
+// The zero ManualDriver requests one tick per frame, without a frame limit.
 type ManualDriver struct {
 	// Delta is the real time each frame is told has passed.
 	//
-	// Zero, the default, selects exact stepping: every frame runs exactly
-	// one tick, through [Clock.RequestTicks], whatever the tick rate and
-	// whether or not the clock is paused. The interpolation alpha is then
-	// always 1, so a frame draws exactly the state its tick produced.
+	// Zero, the default, requests one tick per frame through [Clock.RequestTicks],
+	// even when paused. With no other requests and no custom [TickDriver],
+	// each frame runs one tick and draws its state with interpolation alpha 1.
 	//
 	// A positive Delta is fed to the accumulator like a host's measured
 	// time, so a frame runs zero or more ticks and the App behaves as it

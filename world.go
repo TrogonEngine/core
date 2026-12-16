@@ -130,10 +130,9 @@ type hashSource struct {
 // plugin, which keeps them in a world resource and serves the bus through
 // [CommandBus.SetTarget].
 //
-// The simulation clock and event bus are still owned by the App (see
-// [App.Clock], [App.Events]), so every play world ticks on the App's
-// clock. Stage A runs one play world per App (one headless process per
-// world, blueprint §4.7).
+// The App owns the simulation clock and event bus (see [App.Clock],
+// [App.Events]). Ordinary play worlds follow the App's tick. A step-only
+// world has its own counter and advances only on request ([World.RequestTicks]).
 //
 // A World is not synchronized: use it on the goroutine that drives the
 // App. Other goroutines go through [World.Do] (or app.Do), apart from
