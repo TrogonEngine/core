@@ -87,6 +87,7 @@ func (s AppState) String() string {
 // frameState is ready to use.
 type frameState struct {
 	observeTick func(time.Duration)
+	drive       TickDriver
 	clock       Clock
 	events      EventBus
 	input       Input
@@ -198,6 +199,45 @@ func (a *App) SetTickObserver(fn func(time.Duration)) error {
 	return nil
 }
 
+// TickDriver decides which ticks a frame runs, in place of the App. It is
+// called once in every update half, after PreUpdate, with the number of ticks
+// that are due, and runs as many as it likes. An error ends the frame, and
+// FrameUpdate returns it.
+//
+// It is for play over a network, which waits for others at times, and at times
+// puts back a checkpoint and simulates some ticks again.
+type TickDriver func(due int, ticks Ticks) error
+
+// Ticks runs ticks within a frame. It is good during one call of a
+// [TickDriver].
+type Ticks struct{ app *App }
+
+// Run runs the next n ticks: for each the counter is incremented, the events
+// are swapped and the FixedUpdate stage runs.
+func (t Ticks) Run(n int) error {
+	for range n {
+		if err := t.app.runTick(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Rewind makes tick the last one that ran, after the state at its end was
+// restored. Unlike with [Clock.Restore], the time of the frame goes on. Every
+// world that ticks with the App is affected.
+func (t Ticks) Rewind(tick uint64) { t.app.frame.clock.tick = tick }
+
+// SetTickDriver installs what decides the ticks of each frame, or takes it
+// away with nil. It must not be called while a frame runs.
+func (a *App) SetTickDriver(d TickDriver) error {
+	if a.frame.busy.Load() {
+		return fmt.Errorf("%w: SetTickDriver called while a frame runs", ErrLifecycle)
+	}
+	a.frame.drive = d
+	return nil
+}
+
 // Time returns the current reading of the clocks; see [FrameTime]. Systems
 // use [SystemCtx.Time].
 func (a *App) Time() FrameTime {
@@ -286,7 +326,8 @@ func (a *App) Frame(dt time.Duration) error {
 //  3. the clock is advanced by dt, which decides how many ticks the frame
 //     runs: zero to [Clock.MaxTicksPerFrame] (see [Clock] for the rule);
 //  4. for each tick: the tick counter is incremented, the simulation event
-//     bus is swapped, and the FixedUpdate stage runs;
+//     bus is swapped, and the FixedUpdate stage runs. With a [TickDriver] that
+//     one decides;
 //  5. the Update stage, then the PostUpdate stage, with the frame's
 //     interpolation alpha known.
 //
@@ -382,29 +423,41 @@ func (a *App) runUpdate(dt time.Duration) error {
 		excess += more
 		f.delta = delta
 	}
-	for range c.advance(delta, excess, f.held()) {
-		var start time.Time
-		if f.observeTick != nil {
-			start = time.Now()
-		}
-		c.beginTick()
-		f.ticks++
-		f.events.Swap()
-		f.input.tick(c.tick) // this tick's input snapshot (input.go)
-		a.tickBegin()        // due command batches apply (command.go, world.go)
-		if err := a.RunStage(FixedUpdate); err != nil {
+	due, ticks := c.advance(delta, excess, f.held()), Ticks{a}
+	if f.drive != nil {
+		if err := f.drive(due, ticks); err != nil {
 			return err
 		}
-		a.tickEnd() // automatic state hashes (world.go)
-		if f.observeTick != nil {
-			f.observeTick(time.Since(start))
-		}
+	} else if err := ticks.Run(due); err != nil {
+		return err
 	}
 
 	if err := a.RunStage(Update); err != nil {
 		return err
 	}
 	return a.RunStage(PostUpdate)
+}
+
+// runTick runs one tick.
+func (a *App) runTick() error {
+	f := &a.frame
+	var start time.Time
+	if f.observeTick != nil {
+		start = time.Now()
+	}
+	f.clock.beginTick()
+	f.ticks++
+	f.events.Swap()
+	f.input.tick(f.clock.tick) // this tick's input snapshot (input.go)
+	a.tickBegin()              // due command batches apply (command.go, world.go)
+	if err := a.RunStage(FixedUpdate); err != nil {
+		return err
+	}
+	a.tickEnd() // automatic state hashes (world.go)
+	if f.observeTick != nil {
+		f.observeTick(time.Since(start))
+	}
+	return nil
 }
 
 // addSafePoint registers f to run at the frame's safe point: at the start

@@ -1187,3 +1187,56 @@ func TestTickObserverCoversCatchUp(t *testing.T) {
 		t.Fatal(seen)
 	}
 }
+
+func TestTickDriver(t *testing.T) {
+	var ran []uint64
+	app := core.NewApp()
+	if err := app.AddSystem(core.FixedUpdate, core.System{Name: "count", Run: func(ctx *core.SystemCtx) { ran = append(ran, ctx.Time().Tick) }}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := app.Shutdown(); err != nil {
+			t.Error(err)
+		}
+	}()
+	fail := errors.New("no more")
+	var dues []int
+	if err := app.SetTickDriver(func(due int, ticks core.Ticks) error {
+		if err := app.SetTickDriver(nil); !errors.Is(err, core.ErrLifecycle) {
+			t.Error("changed during a frame:", err)
+		}
+		switch dues = append(dues, due); len(dues) {
+		case 2:
+			return nil // waits
+		case 3: // simulates the last two again, and goes on
+			ticks.Rewind(1)
+			return ticks.Run(3)
+		case 4:
+			return fail
+		}
+		return ticks.Run(due + 2)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 4 {
+		err := app.Frame(time.Second/60 + time.Millisecond)
+		if i < 3 && err != nil || i == 3 && !errors.Is(err, fail) {
+			t.Fatal(i, err)
+		}
+	}
+	if !slices.Equal(ran, []uint64{1, 2, 3, 2, 3, 4}) || !slices.Equal(dues, []int{1, 1, 1, 1}) {
+		t.Errorf("ran %v, due %v", ran, dues)
+	}
+	if a := app.Clock().Alpha(); a < .2 || a > .3 {
+		t.Errorf("alpha %v: the time of the frames was lost", a)
+	}
+	if err := app.SetTickDriver(nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Frame(time.Second / 60); err != nil || ran[len(ran)-1] != 5 {
+		t.Error(err, ran)
+	}
+}
