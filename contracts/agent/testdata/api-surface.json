@@ -5,12 +5,20 @@
     "assets.duplicate": "access=7 mutates=true",
     "assets.list": "access=7 mutates=false",
     "assets.move": "access=7 mutates=true",
+    "assets.reload": "access=7 mutates=true",
     "cmd.batch": "access=4 mutates=true",
     "doc.save": "access=4 mutates=true",
+    "entity.find": "access=3 mutates=false",
+    "entity.get": "access=3 mutates=false",
     "help.guide": "access=1 mutates=false",
     "history.revert_session": "access=4 mutates=true",
     "history.undo": "access=4 mutates=true",
+    "job.cancel": "access=3 mutates=false",
+    "job.status": "access=3 mutates=false",
     "logs.tail": "access=3 mutates=false",
+    "perf.hitch": "access=3 mutates=false",
+    "perf.stats": "access=3 mutates=false",
+    "scene.reload": "access=4 mutates=true",
     "schema.commands": "access=3 mutates=false",
     "schema.components": "access=3 mutates=false",
     "session.close": "access=2 mutates=false",
@@ -63,17 +71,31 @@
     "DiagRehomed": "\"rehomed\"",
     "DiagShearResidual": "\"shear_residual\"",
     "JSONRPCVersion": "\"2.0\"",
+    "JobCancelled": "\"cancelled\"",
+    "JobCancelling": "\"cancelling\"",
+    "JobDone": "\"done\"",
+    "JobFailed": "\"failed\"",
+    "JobKeepSeconds": "600",
+    "JobRunning": "\"running\"",
     "LeaseIdleSeconds": "600",
     "MethodAssetsDelete": "\"assets.delete\"",
     "MethodAssetsDuplicate": "\"assets.duplicate\"",
     "MethodAssetsList": "\"assets.list\"",
     "MethodAssetsMove": "\"assets.move\"",
+    "MethodAssetsReload": "\"assets.reload\"",
     "MethodCmdBatch": "\"cmd.batch\"",
     "MethodDocSave": "\"doc.save\"",
+    "MethodEntityFind": "\"entity.find\"",
+    "MethodEntityGet": "\"entity.get\"",
     "MethodHelpGuide": "\"help.guide\"",
     "MethodHistoryRevertSession": "\"history.revert_session\"",
     "MethodHistoryUndo": "\"history.undo\"",
+    "MethodJobCancel": "\"job.cancel\"",
+    "MethodJobStatus": "\"job.status\"",
     "MethodLogsTail": "\"logs.tail\"",
+    "MethodPerfHitch": "\"perf.hitch\"",
+    "MethodPerfStats": "\"perf.stats\"",
+    "MethodSceneReload": "\"scene.reload\"",
     "MethodSchemaCommands": "\"schema.commands\"",
     "MethodSchemaComponents": "\"schema.components\"",
     "MethodSessionClose": "\"session.close\"",
@@ -159,6 +181,16 @@
       "asset": "uuid.UUID",
       "to": "string"
     },
+    "AssetsReloadParams": {
+      "assets": "[]uuid.UUID,omitempty"
+    },
+    "AssetsReloadResult": {
+      "(Meta)": "embedded",
+      "reloaded": "[]uuid.UUID",
+      "skipped": "[]string,omitempty",
+      "sources": "int",
+      "total": "int"
+    },
     "BatchCommand": {
       "component": "string,omitempty",
       "components": "map[string]map[string]jsontext.Value,omitempty",
@@ -197,6 +229,10 @@
       "tick": "uint64,omitempty",
       "warnings": "[]agent.Warning,omitempty",
       "world_revision": "uint64"
+    },
+    "Bounds": {
+      "max": "[3]float32",
+      "min": "[3]float32"
     },
     "Camera": {
       "eye": "[3]float32",
@@ -294,6 +330,13 @@
       "path": "string",
       "reminted": "int,omitempty"
     },
+    "EngineStats": {
+      "entities": "int",
+      "pending_loads": "*int,omitempty",
+      "texts": "int",
+      "vram": "*assets.VRAMStats,omitempty",
+      "worlds": "int"
+    },
     "Entity": {
       "components": "[]string",
       "id": "uuid.UUID",
@@ -301,6 +344,30 @@
       "parent": "uuid.UUID,omitzero",
       "rev": "uint64",
       "values": "map[string]map[string]jsontext.Value,omitempty"
+    },
+    "EntityFindParams": {
+      "bounds": "*agent.Bounds,omitempty",
+      "components": "[]string,omitempty",
+      "cursor": "string,omitempty",
+      "limit": "int,omitempty",
+      "name": "string,omitempty",
+      "with": "[]string,omitempty",
+      "world": "string"
+    },
+    "EntityFindResult": {
+      "(Meta)": "embedded",
+      "entities": "[]agent.Entity",
+      "next_cursor": "string,omitempty",
+      "truncated": "bool,omitempty"
+    },
+    "EntityGetParams": {
+      "components": "[]string,omitempty",
+      "entity": "uuid.UUID",
+      "world": "string"
+    },
+    "EntityGetResult": {
+      "(Meta)": "embedded",
+      "entity": "agent.Entity"
     },
     "Error": {
       "code": "int",
@@ -350,17 +417,40 @@
       "x": "float32,omitempty",
       "y": "float32,omitempty"
     },
+    "JobError": {
+      "code": "core.ErrorCode",
+      "details": "[]string,omitempty",
+      "message": "string"
+    },
+    "JobInfo": {
+      "elapsed_ms": "int64",
+      "expires_ms": "int64,omitempty",
+      "id": "string",
+      "method": "string",
+      "state": "string"
+    },
+    "JobParams": {
+      "job": "string"
+    },
+    "JobResult": {
+      "(Meta)": "embedded",
+      "error": "*agent.JobError,omitempty",
+      "job": "agent.JobInfo",
+      "result": "jsontext.Value,omitempty"
+    },
     "Limits": {
       "calls": "agent.Rate",
       "capture_pixels": "agent.Rate",
       "commands": "agent.Rate",
       "entities": "agent.Rate",
+      "job_timeout_ms": "int64",
       "max_batch_commands": "int",
       "max_capture_height": "int",
       "max_capture_width": "int",
       "max_diff_changes": "int",
       "max_farm_seeds": "int",
       "max_inject_events": "int",
+      "max_jobs": "int",
       "max_log_records": "int",
       "max_play_worlds": "int",
       "max_predicate_terms": "int",
@@ -441,6 +531,30 @@
       "scopes": "[]agent.Scope",
       "session": "uint32"
     },
+    "PerfHitchParams": {
+      "limit": "int,omitempty",
+      "offset": "int64,omitempty",
+      "report": "string,omitempty",
+      "trace": "bool,omitempty"
+    },
+    "PerfHitchResult": {
+      "(Meta)": "embedded",
+      "name": "string",
+      "next_offset": "int64,omitempty",
+      "offset": "int64,omitempty",
+      "report": "jsontext.Value,omitempty",
+      "trace": "[]uint8,omitempty",
+      "trace_bytes": "int64"
+    },
+    "PerfStatsParams": {
+      "frames": "int,omitempty"
+    },
+    "PerfStatsResult": {
+      "(Meta)": "embedded",
+      "engine": "agent.EngineStats",
+      "frames": "[]perf.FrameStats,omitempty",
+      "stats": "perf.Stats"
+    },
     "Precondition": {
       "entity": "uuid.UUID",
       "rev": "uint64"
@@ -512,6 +626,18 @@
     "RunUntilParams": {
       "max_ticks": "int",
       "until": "agent.Predicate",
+      "world": "string"
+    },
+    "SceneReloadParams": {
+      "hash": "string,omitempty",
+      "world": "string"
+    },
+    "SceneReloadResult": {
+      "(Meta)": "embedded",
+      "entities": "int",
+      "hash": "string",
+      "path": "string",
+      "reloaded": "bool",
       "world": "string"
     },
     "SchemaResult": {
