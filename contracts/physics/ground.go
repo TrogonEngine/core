@@ -11,10 +11,14 @@ import (
 // MaxGroundSamples is the most samples a [Ground] may have on one side.
 const MaxGroundSamples = 4097
 
-// Ground is a static piece of terrain: a grid of heights on the XZ plane,
-// solid below. Terrain is many of them side by side, added and removed
-// around the players with [Space].SetGround and RemoveGround; pieces that
-// share their edge samples have no seam.
+// Ground is a static piece of terrain: a grid of heights on the XZ plane.
+// Terrain is many of them side by side, added and removed around the players
+// with [Space].SetGround and RemoveGround; pieces that share their edge
+// samples have no seam.
+//
+// It is solid from the surface down without end: whatever gets below comes
+// up again, so a cave needs a place with no ground over it, or another
+// layer. Where no other ground joins on, its sides are walls.
 //
 // Sample (i, j) is Heights[j*Width+i], at Origin + (i*Spacing, height,
 // j*Spacing). Each cell is two triangles split along the diagonal from its
