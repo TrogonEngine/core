@@ -135,6 +135,8 @@ func DefaultGravity() mgl32.Vec3 { return mgl32.Vec3{0, -9.81, 0} }
 // colliders as of the last physics step: a collider added or moved since
 // is seen after the next one. Use it on the goroutine that drives the App.
 type Space interface {
+	// Grounds is the terrain, added by gameplay rather than by components.
+	Grounds
 	// PlaceSphere sweeps from the hand to above a candidate floor spot,
 	// then down. The hit point is the support, not the sphere centre.
 	PlaceSphere(hand, spot mgl32.Vec3, radius float32, mask uint32) (Hit, bool)
