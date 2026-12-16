@@ -99,7 +99,7 @@ func (m MethodInfo) Op() string {
 // file. The lists are named here: no registration in init.
 func Methods() []MethodInfo {
 	var ms []MethodInfo
-	for _, part := range [][]MethodInfo{baseMethods(), sessionMethods(), workspaceMethods(), scenarioMethods(), farmMethods()} {
+	for _, part := range [][]MethodInfo{baseMethods(), sessionMethods(), workspaceMethods(), selectionMethods(), scenarioMethods(), farmMethods()} {
 		ms = append(ms, part...)
 	}
 	return ms
