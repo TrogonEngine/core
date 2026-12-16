@@ -1,0 +1,36 @@
+package gfx
+
+import (
+	"reflect"
+	"testing"
+)
+
+// Every field of a scene lens reaches the view.
+func TestSceneLens(t *testing.T) {
+	var s SceneLens
+	v := reflect.ValueOf(&s).Elem()
+	for i := range v.NumField() {
+		if f := v.Field(i); f.Kind() == reflect.Bool {
+			f.SetBool(true)
+		} else {
+			f.SetFloat(float64(i + 1))
+		}
+	}
+	l := reflect.ValueOf(s.Lens())
+	if l.NumField() != v.NumField() {
+		t.Fatalf("a lens has %d fields, its component %d", l.NumField(), v.NumField())
+	}
+	for f, value := range l.Fields() {
+		if want := v.FieldByName(f.Name); !want.IsValid() || !want.Equal(value) {
+			t.Errorf("%s is %v, want %v", f.Name, value, want)
+		}
+	}
+}
+
+func TestPacketResetKeepsCapacity(t *testing.T) {
+	p := FramePacket{Elapsed: 1, Fog: Fog{Density: 1}, Decals: make([]Decal, 3, 8)}
+	p.Reset()
+	if p.Elapsed != 0 || p.Fog != (Fog{}) || len(p.Decals) != 0 || cap(p.Decals) != 8 {
+		t.Errorf("after reset: %+v", p)
+	}
+}

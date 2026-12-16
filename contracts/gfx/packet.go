@@ -108,7 +108,11 @@ type FramePacket struct {
 	Alpha float32 // interpolation alpha the transforms were blended with
 	// Revision is the world revision the packet was extracted from.
 	// [Renderer.Settled] answers for a revision.
-	Revision    uint64
+	Revision uint64
+	// Elapsed is the real time of the frame that filled the packet, in
+	// seconds. Auto exposure moves by it each time the packet is drawn; 0
+	// holds it still.
+	Elapsed     float32
 	Views       []View
 	Instances   []Instance
 	Palettes    []Palette
@@ -118,6 +122,8 @@ type FramePacket struct {
 	Lights      []Light
 	Probes      []ProbePlacement
 	Environment Environment
+	Fog         Fog
+	Decals      []Decal
 }
 
 // Reset empties the packet and keeps its capacity.
@@ -132,6 +138,7 @@ func (p *FramePacket) Reset() {
 	p.Probes = p.Probes[:0]
 	p.Sun = DirectionalLight{}
 	p.Environment = Environment{}
+	p.Elapsed, p.Fog, p.Decals = 0, Fog{}, p.Decals[:0]
 }
 
 // ViewTarget says where a view is drawn.
@@ -162,6 +169,7 @@ type View struct {
 	View          mgl32.Mat4 // world to view
 	Proj          mgl32.Mat4 // view to clip; use PerspectiveReverseZ
 	Clear         Color
+	Lens          Lens
 }
 
 // Billboard is a transparent quad in world units. Zero axes give a soft
