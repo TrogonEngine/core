@@ -203,6 +203,7 @@ type RenderStats struct {
 	Memory  MemoryStats
 	Lights  LightStats
 	Decals  DecalStats
+	Morphs  MorphStats
 	Shaders ShaderStats
 	// ProbeCaptures counts room probes and environments captured.
 	ProbeCaptures uint64

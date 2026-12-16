@@ -12,6 +12,8 @@ type Limits struct {
 	MaxVertices     int    // vertices of one mesh
 	MaxIndices      int    // indices of one mesh
 	MaxSubmeshes    int    // submeshes of one mesh
+	MaxMorphTargets int    // morph targets of one mesh
+	MaxMorphDeltas  int    // vertices that the morph targets of one mesh move, summed over them
 	MaxTextureSize  uint32 // texels along either edge of mip 0
 	MaxMips         int    // mip levels of one texture
 	MaxNodes        int    // nodes of one model or glTF file
@@ -37,6 +39,8 @@ func DefaultLimits() Limits {
 		MaxVertices:     1 << 24,
 		MaxIndices:      3 << 24,
 		MaxSubmeshes:    4096,
+		MaxMorphTargets: 1024,
+		MaxMorphDeltas:  1 << 24,
 		MaxTextureSize:  uint32(gfx.BaselineLimits().MaxTextureDimension2D),
 		MaxMips:         14,
 		MaxNodes:        1 << 16,

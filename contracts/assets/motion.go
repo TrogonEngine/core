@@ -42,6 +42,7 @@ type Animation struct {
 	Duration uint16
 	Bounds   AABB
 	Channels []Channel
+	Morphs   []MorphTrack
 }
 
 func finiteMotion(v ...float32) bool {
@@ -81,7 +82,7 @@ func (m *Model) validateMotion() error {
 		}
 	}
 	for _, a := range m.Animations {
-		if a.Duration == 0 || len(a.Channels) == 0 {
+		if a.Duration == 0 || len(a.Channels)+len(a.Morphs) == 0 {
 			return bad("animation")
 		}
 		for i, x := range a.Bounds.Min {
