@@ -58,8 +58,11 @@ type WorkspaceChange struct {
 type MergeConflict struct {
 	// Reason is "changed" or "deleted" (the entity, since the fork),
 	// "reference" (a merged field names an entity gone from the edit
-	// world), "prefab" (a prefab document changed since the fork), or
-	// "added" and "removed" (Stage A merges field changes only).
+	// world, or the edit world still names one the merge takes out),
+	// "prefab" (a prefab document changed since the fork, or the workspace
+	// took out or restructured Entity, a prefab's member) or "added" (the
+	// new entity's ID is taken). workspace.diff lists what a merge would
+	// do as "added", "removed" and "components".
 	Reason string    `json:"reason"`
 	Entity uuid.UUID `json:"entity,omitzero"`
 	Prefab uuid.UUID `json:"prefab,omitzero"`
@@ -68,8 +71,8 @@ type MergeConflict struct {
 // WorkspaceDiffResult is workspace.diff's result.
 type WorkspaceDiffResult struct {
 	Changes []WorkspaceChange `json:"changes"`
-	// Structural lists entities the workspace added or removed, which a
-	// merge refuses.
+	// Structural lists the entities the workspace added, removed or gave
+	// other components.
 	Structural []MergeConflict `json:"structural,omitempty"`
 }
 

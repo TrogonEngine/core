@@ -339,8 +339,7 @@ type BatchResult struct {
 	Diff      []Change `json:"diff,omitempty"` // for a dry run
 	Revision  uint64   `json:"world_revision"`
 	// Undo is the revision history.undo takes to take the batch back. Only
-	// a batch of set commands on an open document has one; it is also what
-	// doc.save keeps.
+	// a batch on an open document has one; it is also what doc.save keeps.
 	Undo uint64 `json:"undo_revision,omitempty"`
 	// PlanToken is set by a dry run of a batch that needs one to apply:
 	// send the same batch with it.
