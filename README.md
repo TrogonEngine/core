@@ -2,7 +2,7 @@
 
 The runtime under every other Trogon module: the app and its plugins, the fixed-tick clock, the system scheduler, worlds and entities, scripts and replay. It opens no window and draws nothing.
 
-[Guide](https://trogonengine.github.io/guide/#core) · [All modules](https://trogonengine.github.io/#modules) · [Changelog](CHANGELOG.md)
+[Documentation](https://trogonengine.github.io/docs/core/) · [All modules](https://trogonengine.github.io/docs/#modules) · [Changelog](CHANGELOG.md)
 
 ## Install
 
