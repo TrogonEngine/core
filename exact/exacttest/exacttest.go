@@ -25,7 +25,7 @@ var (
 	call  = regexp.MustCompile(`\(([^()]*\.go:\d+)\)\t(?:CALL|JMP)\t([^\s()]+(?:\([^()]*\)[^\s()]*)?)\(SB\)`)
 	// same names the functions of package math that are exact or only move
 	// bits. All others are sums of products or have assembly of their own.
-	same = regexp.MustCompile(`(?i)^math\.(Abs|Ceil|Copysign|Dim|Floor|Frexp|Ldexp|Max|Min|Mod|Modf|Nextafter|Round|RoundToEven|Signbit|Sqrt|Trunc|FMA|arch(Max|Min|Floor|Ceil|Trunc|Modf))(32)?$`)
+	same = regexp.MustCompile(`(?i)^math\.(Abs|Ceil|Copysign|Dim|Floor|Frexp|Ldexp|Max|Min|Mod|Modf|Nextafter|Remainder|Round|RoundToEven|Signbit|Sqrt|Trunc|FMA|arch(Max|Min|Floor|Ceil|Trunc|Modf))(32)?$`)
 )
 
 // Check compiles the packages for arm64 and fails the test for each function
