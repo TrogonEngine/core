@@ -12,15 +12,24 @@ func TestSceneLens(t *testing.T) {
 	for i := range v.NumField() {
 		if f := v.Field(i); f.Kind() == reflect.Bool {
 			f.SetBool(true)
+		} else if f.Kind() == reflect.Uint32 {
+			f.SetUint(3)
 		} else {
 			f.SetFloat(float64(i + 1))
 		}
 	}
 	l := reflect.ValueOf(s.Lens())
-	if l.NumField() != v.NumField() {
+	// Origin rebasing and camera cuts are per-frame inputs.
+	if l.NumField() != v.NumField()+2 {
 		t.Fatalf("a lens has %d fields, its component %d", l.NumField(), v.NumField())
 	}
 	for f, value := range l.Fields() {
+		if f.Name == "Cut" || f.Name == "Origin" {
+			if !value.IsZero() {
+				t.Errorf("%s must start unset", f.Name)
+			}
+			continue
+		}
 		if want := v.FieldByName(f.Name); !want.IsValid() || !want.Equal(value) {
 			t.Errorf("%s is %v, want %v", f.Name, value, want)
 		}

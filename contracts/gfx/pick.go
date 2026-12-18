@@ -8,6 +8,14 @@ type IDReader interface {
 	ReadIDs(*FramePacket) (*IDBuffer, error)
 }
 
+// FilteredIDReader omits editor decorations from both ID and depth.
+// A true entry skips every instance with that Entity. As for IDReader,
+// the caller keeps the rendered packet intact until readback completes.
+type FilteredIDReader interface {
+	IDReader
+	ReadIDsExcept(*FramePacket, map[uuid.UUID]bool) (*IDBuffer, error)
+}
+
 // IDBuffer stores one-based instance indices in RGB, top row first.
 type IDBuffer struct {
 	Width, Height int

@@ -420,9 +420,10 @@ type BindingLayout struct {
 	Type             BindingType
 	HasDynamicOffset bool
 	MinBindingSize   uint64
-	// Sample and View describe a BindingTexture.
-	Sample SampleType
-	View   TextureDimension
+	// Sample, View and Multisampled describe a BindingTexture.
+	Sample       SampleType
+	View         TextureDimension
+	Multisampled bool // textureLoad takes a sample index instead of a mip level
 }
 
 // BindGroupLayoutDesc describes a bind-group layout. The engine's group

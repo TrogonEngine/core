@@ -25,6 +25,28 @@ type Fog struct {
 // Lens is how a view's image is exposed and focused. The zero value changes
 // nothing.
 type Lens struct {
+	// MotionBlur is the shutter-open fraction of one rendered frame, 0–1.
+	// Motion is reconstructed from the camera and opaque scene depth.
+	MotionBlur float32
+	// MaxMotionPixels caps the full streak in output pixels (default 20, max 64).
+	MaxMotionPixels float32
+	// MotionStart protects a tracked subject. Blur fades in from this
+	// distance to 1.5 times this distance. Zero applies it at every depth.
+	MotionStart float32
+	// Origin is the absolute world position of the packet's local origin.
+	// Set it for cameras in worlds that rebase their coordinates.
+	Origin [3]float64
+	// Cut resets motion history when reusing a view slot for a new shot.
+	Cut bool
+	// DefocusPixels gives the blur radius at infinity in output pixels.
+	// Depth of field needs both values positive. Radius is capped at 12.
+	DefocusPixels float32
+	// SamplePairs limits the shared motion and defocus gather (default 4, max 8).
+	SamplePairs uint32
+	// Contrast and Vibrance adjust
+	// display-linear colour before overlays (-1 to 1, neutral at zero).
+	Contrast, Vibrance float32
+
 	// AutoExposure scales the image so that its average luminance becomes
 	// middle grey, on top of [Environment.Exposure]. The factor stays between
 	// 2^MinEV and 2^MaxEV; both 0 mean -4 and 4. The first frame of a view
@@ -143,7 +165,14 @@ type SceneLens struct {
 	// FStop is the aperture of depth of field; 0 keeps everything sharp.
 	FStop float32 `god3:"id=8,name=f_stop,class=authored,min=0"`
 	// FocusDistance is the distance along the view that is in focus.
-	FocusDistance float32 `god3:"id=9,name=focus_distance,class=authored,min=0,unit=m"`
+	FocusDistance   float32 `god3:"id=9,name=focus_distance,class=authored,min=0,unit=m"`
+	MotionBlur      float32 `god3:"id=10,name=motion_blur,class=authored,min=0,max=1"`
+	MaxMotionPixels float32 `god3:"id=11,name=max_motion_pixels,class=authored,min=0,max=64"`
+	MotionStart     float32 `god3:"id=12,name=motion_start,class=authored,min=0,unit=m"`
+	DefocusPixels   float32 `god3:"id=13,name=defocus_pixels,class=authored,min=0,max=12"`
+	SamplePairs     uint32  `god3:"id=14,name=sample_pairs,class=authored,min=0,max=8"`
+	Contrast        float32 `god3:"id=15,name=contrast,class=authored,min=-1,max=1"`
+	Vibrance        float32 `god3:"id=16,name=vibrance,class=authored,min=-1,max=1"`
 }
 
 // DefaultSceneLens is a new SceneLens, which changes nothing until a field
@@ -155,5 +184,7 @@ func DefaultSceneLens() SceneLens {
 // Lens returns the settings as a view takes them.
 func (l *SceneLens) Lens() Lens {
 	return Lens{AutoExposure: l.AutoExposure, MinEV: l.MinEV, MaxEV: l.MaxEV, SpeedUp: l.SpeedUp, SpeedDown: l.SpeedDown,
-		Vignette: l.Vignette, Grain: l.Grain, FStop: l.FStop, FocusDistance: l.FocusDistance}
+		Vignette: l.Vignette, Grain: l.Grain, FStop: l.FStop, FocusDistance: l.FocusDistance,
+		MotionBlur: l.MotionBlur, MaxMotionPixels: l.MaxMotionPixels, MotionStart: l.MotionStart,
+		DefocusPixels: l.DefocusPixels, SamplePairs: l.SamplePairs, Contrast: l.Contrast, Vibrance: l.Vibrance}
 }

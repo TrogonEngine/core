@@ -855,7 +855,7 @@
       "package": "github.com/trogonengine/core/contracts/gfx",
       "go_type": "SceneLens",
       "version": 1,
-      "fingerprint": "fb5016dcfc665fa8",
+      "fingerprint": "e356f08d8966ec80",
       "fields": [
         {
           "id": 1,
@@ -908,6 +908,48 @@
         {
           "id": 9,
           "name": "focus_distance",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 10,
+          "name": "motion_blur",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 11,
+          "name": "max_motion_pixels",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 12,
+          "name": "motion_start",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 13,
+          "name": "defocus_pixels",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 14,
+          "name": "sample_pairs",
+          "kind": "uint",
+          "class": "authored"
+        },
+        {
+          "id": 15,
+          "name": "contrast",
+          "kind": "float32",
+          "class": "authored"
+        },
+        {
+          "id": 16,
+          "name": "vibrance",
           "kind": "float32",
           "class": "authored"
         }
