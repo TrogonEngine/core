@@ -287,6 +287,10 @@ func (p *FramePacket) AddPalette(n int) (palette uint32, joints []mgl32.Mat4) {
 // Instance is one mesh drawn with a material, a model transform and a
 // colour. The renderer batches instances by (mesh, material).
 type Instance struct {
+	// MotionID identifies one moving rigid part across frames for temporal
+	// reconstruction. Use a distinct, stable nonzero value per visible part.
+	// Zero uses only camera motion. Assign a fresh ID after teleporting.
+	MotionID uint64
 	// Fade is a signed screen-coverage threshold for cell transitions.
 	// Zero is fully visible. Positive values fade out, negative values
 	// admit the complementary pixels of the incoming representation.
