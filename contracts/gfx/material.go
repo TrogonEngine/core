@@ -46,6 +46,11 @@ type MaterialTextures struct {
 	Emissive          TextureID // sRGB
 }
 
+// WindBend gives the maximum displacements in metres. Sway moves the
+// whole mesh, Bend increases along local Y from 0 to 1, and Flutter
+// follows the leaf tip weight stored in UV.y.
+type WindBend struct{ Sway, Bend, Flutter float32 }
+
 // MaterialDesc is a material as the renderer consumes it (§6): a shader,
 // its feature keys, parameter values and textures. A material asset
 // (contracts/assets) converts to it by resolving its texture GUIDs to
@@ -56,6 +61,7 @@ type MaterialTextures struct {
 // the built-in bind-group layouts; Features names its feature keys. The
 // renderer adds NORMAL_MAP when Normal is set and ALPHA_MASK for AlphaMask.
 type MaterialDesc struct {
+	Wind     WindBend
 	Label    string
 	Shader   string
 	Features []string
@@ -65,6 +71,9 @@ type MaterialDesc struct {
 	// NoCastShadows leaves the material's instances out of shadow maps:
 	// a lamp's bulb around its light, glass, decals.
 	NoCastShadows bool
+	// DoubleSided draws both windings with the authored normals. Thin
+	// foliage can share one triangle across both sides of the leaf.
+	DoubleSided bool
 	// NormalXY reconstructs positive Z from two-channel normal data in every view.
 	NormalXY bool
 }

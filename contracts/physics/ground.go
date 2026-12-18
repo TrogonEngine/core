@@ -11,6 +11,14 @@ import (
 // MaxGroundSamples is the most samples a [Ground] may have on one side.
 const MaxGroundSamples = 4097
 
+// GroundDeck is a finite, axis-aligned solid in world metres. It shares
+// the owning Ground's layer and lifetime. Its ID identifies this solid
+// in queries and contacts and must be unique among colliders and grounds.
+type GroundDeck struct {
+	ID                  uuid.UUID
+	Center, HalfExtents mgl32.Vec3
+}
+
 // Ground is a static piece of terrain: a grid of heights on the XZ plane.
 // Terrain is many of them side by side, added and removed around the players
 // with [Space].SetGround and RemoveGround; pieces that share their edge
@@ -34,6 +42,9 @@ type Ground struct {
 	Heights []float32
 	// Layer is the layers the ground is on, as in [Collider].
 	Layer uint32
+	// Decks are optional overhangs, such as a bridge above a lower
+	// height field. As with Heights, keep this slice immutable.
+	Decks []GroundDeck
 }
 
 // Check reports why g cannot be used, or nil.
@@ -49,6 +60,22 @@ func (g *Ground) Check() error {
 		return errors.New("ground origin is not finite")
 	case g.Layer == 0:
 		return errors.New("ground is on no layer")
+	}
+	for i, d := range g.Decks {
+		if d.ID == (uuid.UUID{}) {
+			return errors.New("ground deck has zero ID")
+		}
+		for _, other := range g.Decks[:i] {
+			if other.ID == d.ID {
+				return errors.New("duplicate ground deck ID")
+			}
+		}
+		for k, h := range d.HalfExtents {
+			a, b := d.Center[k]-h, d.Center[k]+h
+			if !finite(a) || !finite(b) || !(a < b) {
+				return errors.New("ground deck needs positive finite dimensions")
+			}
+		}
 	}
 	for _, h := range g.Heights {
 		if !finite(h) {
@@ -71,7 +98,7 @@ type Grounds interface {
 	SetGround(id uuid.UUID, g Ground) error
 	// RemoveGround removes the ground id and reports whether there was one.
 	RemoveGround(id uuid.UUID) bool
-	// Ground returns the ground id. Do not change its Heights.
+	// Ground returns the ground id. Do not change its Heights or Decks.
 	Ground(id uuid.UUID) (Ground, bool)
 	// GroundIDs appends the IDs of every ground to dst, sorted, and returns
 	// the extended slice.

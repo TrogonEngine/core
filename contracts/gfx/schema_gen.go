@@ -1110,6 +1110,13 @@ func (SceneLens) Schema() core.ComponentSchema {
 			{ID: 7, Name: "grain", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Max: 1, HasMax: true},
 			{ID: 8, Name: "f_stop", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Doc: "FStop is the aperture of depth of field; 0 keeps everything sharp."},
 			{ID: 9, Name: "focus_distance", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "m", Doc: "FocusDistance is the distance along the view that is in focus."},
+			{ID: 10, Name: "motion_blur", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Max: 1, HasMax: true},
+			{ID: 11, Name: "max_motion_pixels", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Max: 64, HasMax: true},
+			{ID: 12, Name: "motion_start", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Unit: "m"},
+			{ID: 13, Name: "defocus_pixels", Kind: core.KindFloat32, Class: core.Authored, Min: 0, HasMin: true, Max: 12, HasMax: true},
+			{ID: 14, Name: "sample_pairs", Kind: core.KindUint, Class: core.Authored, Min: 0, HasMin: true, Max: 8, HasMax: true},
+			{ID: 15, Name: "contrast", Kind: core.KindFloat32, Class: core.Authored, Min: -1, HasMin: true, Max: 1, HasMax: true},
+			{ID: 16, Name: "vibrance", Kind: core.KindFloat32, Class: core.Authored, Min: -1, HasMin: true, Max: 1, HasMax: true},
 		},
 	}
 }
@@ -1136,6 +1143,20 @@ func (c *SceneLens) GetField(id core.FieldID) (core.Value, bool) {
 		return core.Float32Value(c.FStop), true
 	case 9:
 		return core.Float32Value(c.FocusDistance), true
+	case 10:
+		return core.Float32Value(c.MotionBlur), true
+	case 11:
+		return core.Float32Value(c.MaxMotionPixels), true
+	case 12:
+		return core.Float32Value(c.MotionStart), true
+	case 13:
+		return core.Float32Value(c.DefocusPixels), true
+	case 14:
+		return core.UintValue(uint64(c.SamplePairs)), true
+	case 15:
+		return core.Float32Value(c.Contrast), true
+	case 16:
+		return core.Float32Value(c.Vibrance), true
 	}
 	return core.Value{}, false
 }
@@ -1198,6 +1219,52 @@ func (c *SceneLens) SetField(id core.FieldID, v core.Value) error {
 		}
 		c.FocusDistance = v.Float32()
 		return nil
+	case 10:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("gfx.lens", id, core.KindFloat32, v)
+		}
+		c.MotionBlur = v.Float32()
+		return nil
+	case 11:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("gfx.lens", id, core.KindFloat32, v)
+		}
+		c.MaxMotionPixels = v.Float32()
+		return nil
+	case 12:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("gfx.lens", id, core.KindFloat32, v)
+		}
+		c.MotionStart = v.Float32()
+		return nil
+	case 13:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("gfx.lens", id, core.KindFloat32, v)
+		}
+		c.DefocusPixels = v.Float32()
+		return nil
+	case 14:
+		if v.Kind() != core.KindUint {
+			return core.KindMismatch("gfx.lens", id, core.KindUint, v)
+		}
+		n := v.Uint()
+		if n > 4294967295 {
+			return core.IntOverflow("gfx.lens", id, v)
+		}
+		c.SamplePairs = uint32(n)
+		return nil
+	case 15:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("gfx.lens", id, core.KindFloat32, v)
+		}
+		c.Contrast = v.Float32()
+		return nil
+	case 16:
+		if v.Kind() != core.KindFloat32 {
+			return core.KindMismatch("gfx.lens", id, core.KindFloat32, v)
+		}
+		c.Vibrance = v.Float32()
+		return nil
 	}
 	return core.UnknownField("gfx.lens", id)
 }
@@ -1216,6 +1283,13 @@ func (c *SceneLens) HashState(h *core.StateHasher) {
 	h.Value(core.Float32Value(c.Grain))
 	h.Value(core.Float32Value(c.FStop))
 	h.Value(core.Float32Value(c.FocusDistance))
+	h.Value(core.Float32Value(c.MotionBlur))
+	h.Value(core.Float32Value(c.MaxMotionPixels))
+	h.Value(core.Float32Value(c.MotionStart))
+	h.Value(core.Float32Value(c.DefocusPixels))
+	h.Value(core.UintValue(uint64(c.SamplePairs)))
+	h.Value(core.Float32Value(c.Contrast))
+	h.Value(core.Float32Value(c.Vibrance))
 }
 
 // AppendState appends the fields of SceneLens whose class is in classes to dst,
@@ -1249,6 +1323,27 @@ func (c *SceneLens) AppendState(dst []byte, classes core.ClassMask) []byte {
 	if classes.Has(core.Authored) {
 		dst = core.AppendField(dst, 9, core.Float32Value(c.FocusDistance))
 	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 10, core.Float32Value(c.MotionBlur))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 11, core.Float32Value(c.MaxMotionPixels))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 12, core.Float32Value(c.MotionStart))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 13, core.Float32Value(c.DefocusPixels))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 14, core.UintValue(uint64(c.SamplePairs)))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 15, core.Float32Value(c.Contrast))
+	}
+	if classes.Has(core.Authored) {
+		dst = core.AppendField(dst, 16, core.Float32Value(c.Vibrance))
+	}
 	return dst
 }
 
@@ -1262,7 +1357,7 @@ func (c *SceneLens) DecodeState(src []byte, classes core.ClassMask) error {
 	for d.Next() {
 		var class core.PersistenceClass
 		switch d.Field() {
-		case 1, 2, 3, 4, 5, 6, 7, 8, 9:
+		case 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16:
 			class = core.Authored
 		default:
 			continue

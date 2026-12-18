@@ -287,6 +287,10 @@ func (p *FramePacket) AddPalette(n int) (palette uint32, joints []mgl32.Mat4) {
 // Instance is one mesh drawn with a material, a model transform and a
 // colour. The renderer batches instances by (mesh, material).
 type Instance struct {
+	// Fade is a signed screen-coverage threshold for cell transitions.
+	// Zero is fully visible. Positive values fade out, negative values
+	// admit the complementary pixels of the incoming representation.
+	Fade    float32
 	Entity  uuid.UUID // optional picking identity, zero for anonymous geometry
 	Palette uint32    // one-based index in FramePacket.Palettes, zero for rigid meshes
 	Mesh    MeshID
@@ -382,8 +386,75 @@ type Sky struct {
 	Zenith, Horizon, Ground mgl32.Vec3
 }
 
+// AmbientOcclusion controls screen-space shading of nearby surfaces.
+type AmbientOcclusion struct {
+	Radius, Strength, Bias float32
+	// ClampToEdge extends the last visible depth sample beyond the image.
+	// Use it in enclosed rooms where walls continue outside the viewport.
+	// By default samples outside the viewport contribute no occlusion.
+	ClampToEdge bool
+}
+
+// VolumetricFog is a world-space medium integrated up to scene depth.
+// Colours are linear. The zero value disables fog.
+type VolumetricFog struct {
+	// SunShafts adds linear RGB scattering along sunlit segments inside
+	// the sun shadow cascades. Zero disables the extra directional light.
+	SunShafts mgl32.Vec3
+	// GroundBounce approximates diffuse reflected light near the fog base.
+	GroundBounce          mgl32.Vec3
+	Density               float32    // extinction per world unit at and below BaseHeight
+	Color                 mgl32.Vec3 // ambient in-scattering
+	BaseHeight, Falloff   float32    // density above the base decays exponentially per unit
+	Start, Distance       float32    // clear foreground and maximum integration distance (default 200)
+	Sun, Anisotropy       float32    // directional scattering strength and asymmetry (-0.9 to 0.9)
+	NoiseScale, Variation float32    // noise cells per world unit, amount (0 to 1)
+	Offset                mgl32.Vec3 // wind and floating-origin compensation in world units
+	Steps                 int        // 0 selects 12, limited to 1..48
+}
+
+// WindTunnel adds flow along the segment from Start to End in packet
+// XZ coordinates. Flow falls smoothly to zero at Radius from the segment.
+type WindTunnel struct {
+	Start, End    mgl32.Vec2
+	Radius, Speed float32
+}
+
+// Wind drives materials with a nonzero WindBend. Velocity is in metres per
+// second. Offset is the absolute XZ coordinate of the packet origin.
+type Wind struct {
+	Velocity, Offset mgl32.Vec2
+	Seconds, Gust    float32
+	Tunnels          [4]WindTunnel
+}
+
+// CloudLayer is a horizontal bank of drifting volumetric clouds. Density
+// zero disables it. Offset includes wind travel and origin compensation.
+type CloudLayer struct {
+	BaseHeight, Thickness, Density float32
+	Coverage, Scale, Distance      float32
+	ShadowStrength                 float32 // direct sunlight attenuation, 0 disables, 1 uses full extinction
+	Offset                         mgl32.Vec2
+	Steps                          int
+}
+
+// Daylight adds a sun disc to a procedural sky and aerial perspective to
+// opaque geometry. Both are optional. Units are metres and radians.
+type Daylight struct {
+	SunRadius       float32 // angular radius, zero keeps the ordinary sky
+	Haze            float32 // extinction per metre, zero disables aerial perspective
+	Start, Distance float32 // clear foreground and optional full horizon fade
+}
+
 // Environment is the scene's image-based lighting and exposure.
 type Environment struct {
+	// HalfResolutionAtmosphere integrates fog and clouds at half the
+	// scene width and height, then reconstructs them using opaque depth.
+	HalfResolutionAtmosphere bool
+	Daylight                 Daylight
+	Wind                     Wind
+	Clouds                   CloudLayer
+	Fog                      VolumetricFog
 	// IBL supplies a baked background and image-based lighting in place of Sky.
 	// The maps must match the renderer probe size. Treat them as immutable
 	// for the lifetime of all packets using them. Nil selects the procedural path.
@@ -398,6 +469,9 @@ type Environment struct {
 	Exposure float32
 	// NoAO turns screen-space ambient occlusion off.
 	NoAO bool
+	// AO tunes screen-space ambient occlusion. Zero values use the
+	// existing defaults (0.6 world units, strength 1, bias 0.03).
+	AO AmbientOcclusion
 	// Bloom is how much of the blurred image is mixed in before tone
 	// mapping, so bright and emissive surfaces glow. 0 means
 	// [DefaultBloom].
