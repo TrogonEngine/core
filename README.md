@@ -1,5 +1,11 @@
 # Trogon Core
 
-Run a game loop, schedule plugins and simulate worlds in Go.
+Run a game loop, schedule plugins and simulate worlds in Go. The fixed-step clock lets you pause a simulation and advance it one tick at a time without opening a window.
 
-[Get started](GETTING_STARTED.md#install) · [Documentation](https://trogonengine.github.io/docs/core/) · [Changelog](CHANGELOG.md)
+Add Core to a Go module with Go 1.27 or later.
+
+```sh
+go get github.com/trogonengine/core@latest
+```
+
+[Write a plugin](GETTING_STARTED.md#write-a-plugin) · [Simulate a falling crate](https://trogonengine.github.io/docs/tutorials/first-program/) · [Changelog](https://trogonengine.github.io/docs/changelogs/core/)
