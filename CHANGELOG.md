@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.0-alpha.6 - 2026-12-19
+
+### Changed
+
+- Guard scene reloads, command cancellation and replay input ([#40](https://github.com/TrogonEngine/core/pull/40))
+- Connect Trogon Core to the GitHub Pages guides ([#39](https://github.com/TrogonEngine/core/pull/39))
+- Extend graphics contracts for temporal cameras, foliage and outdoor lighting ([#36](https://github.com/TrogonEngine/core/pull/36))
+- Extend graphics and ground contracts for the integrated runtime ([#37](https://github.com/TrogonEngine/core/pull/37))
+
+[Full comparison](https://github.com/TrogonEngine/core/compare/v0.1.0-alpha.5...v0.1.0-alpha.6)
+
 ## v0.1.0-alpha.5 - 2026-12-16
 
 ### Added
