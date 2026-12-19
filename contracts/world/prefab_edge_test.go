@@ -254,3 +254,17 @@ func TestPrefabRehomeWithoutRoot(t *testing.T) {
 		t.Fatalf("parents after removing the root: a %s, added %s; want %s", parents[world.SubID(in.ID, a)], parents[id(20)], owner)
 	}
 }
+
+func TestSceneParentSharingPrefabID(t *testing.T) {
+	root, instance, prefab := id(1), id(2), id(3)
+	lib := library{prefab: {Entities: []world.SceneEntity{ent(root, 1, uuid.UUID{})}}}
+	sc := &world.Scene{Entities: []world.SceneEntity{ent(root, 2, uuid.UUID{})}, Instances: []world.Instance{{ID: instance, Prefab: prefab, Parent: root}}}
+	flat, _, err := world.Expand(sc, lib.source, worldtest.NewTypes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	parents, _ := flatInfo(flat)
+	if got := parents[world.SubID(instance, root)]; got != root {
+		t.Fatalf("parent %s, want %s", got, root)
+	}
+}

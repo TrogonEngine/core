@@ -393,6 +393,11 @@ func TestBatchAppliesAtTickStart(t *testing.T) {
 		}})
 	})
 	app := w.App()
+	w.Commands().OnResult(func(r *core.BatchResult) {
+		if r.Tick != w.Tick() {
+			t.Errorf("batch reported tick %d during tick %d", r.Tick, w.Tick())
+		}
+	})
 	for tick, hp := range map[uint64]float32{3: 30, 5: 50, 4: 40} {
 		if _, err := w.Commands().Submit(&core.Batch{Author: agent, Tick: tick, Commands: []core.Command{
 			core.SetField(entA, bodyID, fHealth, core.Float32Value(hp)),

@@ -226,3 +226,74 @@ func TestStateHashSources(t *testing.T) {
 		t.Errorf("duplicate source: %v", err)
 	}
 }
+
+func TestSystemShutdownStopsStageBeforeTeardown(t *testing.T) {
+	for _, standalone := range []bool{false, true} {
+		app := core.NewApp()
+		var w *core.World
+		if err := app.AddSystem(core.FixedUpdate, core.System{Name: "finish", Run: func(*core.SystemCtx) {
+			if err := app.Shutdown(); err != nil {
+				t.Fatal(err)
+			}
+			if !w.Alive() {
+				t.Error("world torn down inside its current system")
+			}
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.AddSystem(core.FixedUpdate, core.System{Name: "later", After: []string{"finish"}, Run: func(*core.SystemCtx) { t.Error("ran after shutdown") }}); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.Start(); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		w, err = app.CreateWorld(core.WorldConfig{Name: "room", Mode: core.WorldPlay})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if standalone {
+			err = app.RunStage(core.FixedUpdate)
+		} else {
+			err = (core.ManualDriver{}).Step(app)
+		}
+		if !errors.Is(err, core.ErrLifecycle) || w.Alive() {
+			t.Fatalf("step=%v, world alive=%v", err, w.Alive())
+		}
+	}
+}
+
+func TestHashCallbackRefusesTeardown(t *testing.T) {
+	app := core.NewApp()
+	if err := app.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer app.Shutdown()
+	a, err := app.CreateWorld(core.WorldConfig{Name: "a", Mode: core.WorldPlay, StateHashInterval: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := app.CreateWorld(core.WorldConfig{Name: "b", Mode: core.WorldPlay, StateHashInterval: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashes := 0
+	a.OnStateHash(func(core.StateHashRecord) {
+		hashes++
+		if err := app.Shutdown(); !errors.Is(err, core.ErrLifecycle) {
+			t.Errorf("Shutdown during hash dispatch: %v", err)
+		}
+		for _, w := range []*core.World{a, b} {
+			if err := app.DestroyWorld(w); !errors.Is(err, core.ErrLifecycle) {
+				t.Fatalf("destroy %s: %v", w.Name(), err)
+			}
+		}
+	})
+	stepApp(t, app, 1)
+	if _, ok := b.LastStateHash(); !ok || hashes != 1 {
+		t.Fatal("dispatch did not complete")
+	}
+	if err := app.DestroyWorld(a); err != nil {
+		t.Fatal(err)
+	}
+}

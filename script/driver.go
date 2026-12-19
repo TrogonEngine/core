@@ -18,6 +18,7 @@ type Driver struct {
 type request struct {
 	s    *Scheduler
 	tick uint64
+	kill ID
 }
 
 func NewDriver(group *core.TaskGroup) (*Driver, error) {
@@ -39,16 +40,32 @@ func (d *Driver) run(ctx context.Context) error {
 	}
 }
 func (r request) perform() (failure any) {
-	defer func() { failure = recover() }()
-	if r.tick == 0 {
+	r.s.onDriver = true
+	defer func() {
+		r.s.onDriver = false
+		failure = recover()
+	}()
+	switch {
+	case r.kill != 0:
+		r.s.Kill(r.kill)
+	case r.tick == 0:
 		r.s.Close()
-	} else {
+	default:
 		r.s.captureStack = true
 		r.s.Tick(r.tick)
 	}
 	return nil
 }
 func (d *Driver) call(r request) {
+	if r.s.driver != d {
+		if r.s.driver != nil || r.s.now != 0 {
+			panic("script: bind the driver before the first tick")
+		}
+		r.s.driver = d
+	}
+	if r.s.onDriver {
+		panic("script: recursive driver call")
+	}
 	select {
 	case <-d.stopped:
 		panic(fmt.Errorf("script: worker stopped"))
@@ -71,12 +88,12 @@ func (d *Driver) Tick(s *Scheduler, tick uint64) {
 		s.Tick(tick)
 		return
 	}
-	d.call(request{s, tick})
+	d.call(request{s: s, tick: tick})
 }
 func (d *Driver) Stop(s *Scheduler) {
 	if d == nil {
 		s.Close()
 		return
 	}
-	d.call(request{s, 0})
+	d.call(request{s: s})
 }

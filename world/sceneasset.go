@@ -452,6 +452,11 @@ func (r *registry) rebuild(l *live, sc *assets.Scene) error {
 	if err := world.LoadWorld(NewStore(l.s.Types()), data, core.BakedPersist); err != nil {
 		return err
 	}
+	// The replacement has been validated. Buffered operations belong to
+	// the old entities, even when a stable ID is reused in the new scene.
+	if b, ok := world.BufferOf(l.w); ok {
+		b.Reset()
+	}
 	for n := l.s.Len(); n > 0; n = l.s.Len() {
 		if err := l.s.Destroy(l.s.At(n - 1)); err != nil {
 			panic(err) // At returns live entities

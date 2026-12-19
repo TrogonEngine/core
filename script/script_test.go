@@ -136,3 +136,23 @@ func TestDriverAcrossWindowCallbacks(t *testing.T) {
 		t.Fatal(resumed, stopped)
 	}
 }
+
+func TestDriverKillFromLockedHost(t *testing.T) {
+	group := core.NewTaskGroup(t.Context(), "test", nil)
+	defer group.Shutdown(time.Second)
+	d, err := script.NewDriver(group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := script.New(func(uuid.UUID) bool { return true })
+	stopped := false
+	id := s.Start(uuid.UUID{1}, "sleeping", func(c *script.Ctx) { defer func() { stopped = true }(); c.WaitTicks(5) })
+	d.Tick(s, 1)
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s.Kill(id)
+	if !stopped || s.Len() != 0 {
+		t.Fatal("kill did not unwind immediately")
+	}
+	d.Stop(s)
+}

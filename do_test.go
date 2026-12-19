@@ -492,3 +492,24 @@ func BenchmarkDoQueue(b *testing.B) {
 		}
 	})
 }
+
+func TestClaimAfterEarlierThunkCancels(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := core.NewDoQueue(2)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		if err := q.Post(cancel); err != nil {
+			t.Fatal(err)
+		}
+		result := make(chan error, 1)
+		ran := false
+		go func() { result <- q.Do(ctx, func() error { ran = true; return nil }) }()
+		synctest.Wait()
+		if n := q.Drain(0); n != 1 {
+			t.Fatalf("ran %d calls", n)
+		}
+		if err := <-result; err != context.Canceled || ran {
+			t.Fatalf("ran=%v result=%v", ran, err)
+		}
+	})
+}

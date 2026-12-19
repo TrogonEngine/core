@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -104,8 +105,9 @@ type frameState struct {
 	// busy is set while a frame half runs. It is what makes a re-entrant or
 	// concurrent call an error rather than a torn frame. A system that
 	// panics leaves it set, like the schedule's own running flag.
-	busy atomic.Bool
-	quit atomic.Bool
+	busy     atomic.Bool
+	updating bool // unlike busy, clears on panic so the host can shut down
+	quit     atomic.Bool
 
 	// safePoint holds the functions run at the frame's safe point; see
 	// addSafePoint.
@@ -390,6 +392,9 @@ func (a *App) updateHalf(method string, dt time.Duration, step int) error {
 	}
 	a.frame.clock.RequestTicks(step)
 	err := a.runUpdate(dt)
+	if a.sched.shutdown {
+		err = errors.Join(err, a.Shutdown())
+	}
 	a.frame.busy.Store(false)
 	return err
 }
@@ -397,6 +402,8 @@ func (a *App) updateHalf(method string, dt time.Duration, step int) error {
 // runUpdate is the body of the update half.
 func (a *App) runUpdate(dt time.Duration) error {
 	f := &a.frame
+	f.updating = true
+	defer func() { f.updating = false }()
 	c := &f.clock
 	f.index++
 	f.ticks = 0

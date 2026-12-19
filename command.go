@@ -142,8 +142,8 @@ type BatchResult struct {
 	ID     BatchID
 	Author Author
 	Label  string
-	// Tick is the tick the batch applied before: the clock's tick plus one
-	// when it applied.
+	// Tick is the targeted play-world tick. For immediate and edit-world
+	// batches it is the world's next tick (the app's next tick for edit).
 	Tick uint64
 	// Revision is the world revision after the batch; for a rejected batch,
 	// the unchanged revision.
@@ -300,8 +300,8 @@ func (b *CommandBus) Applied() uint64 { return b.applied }
 // Rejected returns the number of batches that failed at their apply point.
 func (b *CommandBus) Rejected() uint64 { return b.rejected }
 
-// Dropped returns the number of queued batches discarded because their
-// world was destroyed first.
+// Dropped counts queued batches discarded when their world changes epoch.
+// A checkpoint restore installs fresh copies of the batches it captured.
 func (b *CommandBus) Dropped() uint64 { return b.dropped }
 
 // Submit checks batch against the schema and queues it for its apply point.
@@ -554,6 +554,8 @@ func (b *CommandBus) ReplaceDocument(install func(revision uint64)) error {
 	}
 	b.busy = true
 	defer func() { b.busy = false }()
+	b.world.app.sim.callbacks++
+	defer func() { b.world.app.sim.callbacks-- }()
 	install(b.revision + 1)
 	b.world.Restarted()
 	b.nextID++
@@ -571,13 +573,19 @@ func (b *CommandBus) ReplaceDocument(install func(revision uint64)) error {
 func (b *CommandBus) apply(q *queuedBatch, cmds []Command, pre []Precondition) error {
 	b.busy = true
 	defer func() { b.busy = false }()
+	b.world.app.sim.callbacks++
+	defer func() { b.world.app.sim.callbacks-- }()
 	err := b.applyAtomic(cmds, pre)
+	tick := q.tick
+	if tick == 0 {
+		tick = b.world.Tick() + 1
+	}
 	r := &b.result
 	*r = BatchResult{
 		ID:       q.id,
 		Author:   q.author,
 		Label:    q.label,
-		Tick:     b.world.app.frame.clock.tick + 1,
+		Tick:     tick,
 		Revision: b.revision,
 		Err:      err,
 	}
