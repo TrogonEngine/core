@@ -391,3 +391,16 @@ func TestInputText(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+
+func TestReplayAxisNeutralEdge(t *testing.T) {
+	app, _ := inputApp(t)
+	in := app.Input()
+	for _, x := range []float32{0, .5, 1} {
+		in.Push(core.InputEvent{Kind: core.InputAxis, Device: core.DeviceGamepad, Source: core.SourceReplay, X: x})
+	}
+	step(t, app)
+	events := in.Snapshot().Events()
+	if len(events) != 2 || events[0].X != 0 || events[1].X != 1 {
+		t.Fatalf("neutral edge lost: %v", events)
+	}
+}

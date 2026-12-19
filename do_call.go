@@ -27,6 +27,7 @@ const errCallGoexit Error = "core: the call ended its goroutine with runtime.Goe
 // are reused through callQueue's free list, so waiting allocates nothing
 // once the list is warm.
 type waitCall struct {
+	ctx   context.Context
 	fn    func() error
 	err   error
 	state atomic.Uint32
@@ -126,7 +127,7 @@ func (q *callQueue) init(capacity int) {
 }
 
 // acquire returns a pending record for fn.
-func (q *callQueue) acquire(fn func() error) *waitCall {
+func (q *callQueue) acquire(ctx context.Context, fn func() error) *waitCall {
 	var c *waitCall
 	q.mu.Lock()
 	if last := len(q.free) - 1; last >= 0 {
@@ -138,14 +139,14 @@ func (q *callQueue) acquire(fn func() error) *waitCall {
 	if c == nil {
 		c = &waitCall{done: make(chan struct{}, 1)}
 	}
-	c.fn = fn
+	c.ctx, c.fn = ctx, fn
 	c.state.Store(callPending)
 	return c
 }
 
 // release returns a record nobody else refers to any more to the free list.
 func (q *callQueue) release(c *waitCall) {
-	c.fn, c.err = nil, nil
+	c.ctx, c.fn, c.err = nil, nil, nil
 	q.mu.Lock()
 	q.free = append(q.free, c)
 	q.mu.Unlock()
@@ -195,7 +196,16 @@ func (q *callQueue) popLocked() (queuedCall, bool) {
 // its waiter is not run; its record goes back to the free list.
 func (q *callQueue) claim(it queuedCall) bool {
 	c := it.wait
-	if c == nil || c.state.CompareAndSwap(callPending, callClaimed) {
+	if c == nil {
+		return true
+	}
+	if c.state.CompareAndSwap(callPending, callClaimed) {
+		// Cancellation may precede the claim even if the waiting goroutine
+		// hasn't been scheduled to observe it yet. We now own completion.
+		if err := c.ctx.Err(); err != nil {
+			c.finish(err)
+			return false
+		}
 		return true
 	}
 	q.release(c)
@@ -260,7 +270,7 @@ func (q *callQueue) close(err error) bool {
 		if c.state.CompareAndSwap(callPending, callClaimed) {
 			c.finish(err)
 		} else {
-			c.fn, c.err = nil, nil
+			c.ctx, c.fn, c.err = nil, nil, nil
 			q.free = append(q.free, c)
 		}
 	}

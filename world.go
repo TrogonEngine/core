@@ -319,8 +319,20 @@ func (w *World) Epoch() uint64 { return w.epoch.Load() }
 // whole (a snapshot restore, the end of a play session) calls it on the
 // goroutine that drives the App, so that requests queued against the old
 // contents are discarded instead of applied to the new ones. Destroying a
-// world starts a new epoch too.
-func (w *World) Restarted() { w.epoch.Add(1) }
+// world starts a new epoch too. Do not replace a world from its own batch
+// result handler.
+func (w *World) Restarted() {
+	b := &w.bus
+	if len(b.queue) != 0 && b.busy {
+		panic("core: cannot restart a world during command dispatch")
+	}
+	w.epoch.Add(1)
+	b.dropped += uint64(len(b.queue))
+	clear(b.queue)
+	clear(b.cmdBuf)
+	clear(b.preBuf)
+	b.queue, b.cmdBuf, b.preBuf = b.queue[:0], b.cmdBuf[:0], b.preBuf[:0]
+}
 
 // ErrWorldChanged is what [World.Do] returns, wrapped in a [CodedError]
 // with [CodeConflict], when the world was restored, stopped or destroyed
@@ -396,6 +408,8 @@ func (w *World) AddStateHashSource(name string, fn func(*StateHasher)) error {
 // sim.state_hash returns. At a tick boundary it is the hash of the state
 // after that tick. It allocates nothing beyond what the sources do.
 func (w *World) StateHash() uint64 {
+	w.app.sim.callbacks++
+	defer func() { w.app.sim.callbacks-- }()
 	w.hasher = NewStateHasher(0)
 	h := &w.hasher
 	h.Uint64(w.Tick())
@@ -442,10 +456,12 @@ func (w *World) LastStateHash() (StateHashRecord, bool) { return w.lastHash, w.h
 // simState is the App's share of worlds, schemas and command buses. It
 // lives in its own field so the App's lifecycle code stays as it was.
 type simState struct {
-	schemas   SchemaRegistry
-	hooks     []WorldHooks
-	worlds    []*World // live worlds, in creation order
-	safePoint bool     // the edit-world drain is registered at the safe point
+	schemas    SchemaRegistry
+	hooks      []WorldHooks
+	worlds     []*World // live worlds, in creation order
+	safePoint  bool     // the edit-world drain is registered at the safe point
+	callbacks  int      // hooks and callbacks may nest
+	destroying int      // destroy hooks may release dependent worlds
 }
 
 // Schemas returns the App's component schema registry. Plugins register
@@ -492,6 +508,8 @@ func (a *App) CreateWorld(cfg WorldConfig) (*World, error) {
 		w.input = new(Input)
 	}
 	w.SetStateHashInterval(cfg.StateHashInterval)
+	a.sim.callbacks++
+	defer func() { a.sim.callbacks-- }()
 	for i, h := range a.sim.hooks {
 		if h.Create == nil {
 			continue
@@ -528,13 +546,17 @@ func (a *App) DestroyWorld(w *World) error {
 func (a *App) destroy(w *World) error {
 	w.alive = false
 	w.Restarted()
-	w.bus.dropped += uint64(len(w.bus.queue))
-	w.bus.queue = w.bus.queue[:0]
 	return a.runDestroyHooks(w, len(a.sim.hooks))
 }
 
 // runDestroyHooks runs the Destroy hooks of hooks[:n] in reverse order.
 func (a *App) runDestroyHooks(w *World, n int) error {
+	a.sim.callbacks++
+	a.sim.destroying++
+	defer func() {
+		a.sim.callbacks--
+		a.sim.destroying--
+	}()
 	var errs []error
 	for i := n - 1; i >= 0; i-- {
 		h := a.sim.hooks[i]
@@ -567,6 +589,9 @@ func (a *App) worldCallAllowed(method string) error {
 	}
 	if a.sched.running {
 		return fmt.Errorf("%w: %s called from a system", ErrLifecycle, method)
+	}
+	if a.sim.callbacks != 0 && !(method == "DestroyWorld" && a.sim.destroying == a.sim.callbacks) {
+		return fmt.Errorf("%w: %s called from a world callback", ErrLifecycle, method)
 	}
 	return nil
 }
@@ -611,6 +636,8 @@ func (a *App) tickBegin() {
 // tickEnd runs at the end of every tick, after the FixedUpdate systems:
 // each play world takes its automatic state hash when the tick is due.
 func (a *App) tickEnd() {
+	a.sim.callbacks++
+	defer func() { a.sim.callbacks-- }()
 	for _, w := range a.sim.worlds {
 		if !w.Ticking() {
 			continue

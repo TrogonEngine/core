@@ -284,14 +284,13 @@ func (ex *ThreadExecutor) runPost(fn func()) {
 // between Pumps), Call must first find out which goroutine it is on, which
 // costs a few microseconds more.
 func (ex *ThreadExecutor) Call(ctx context.Context, fn func() error) error {
-	c := ex.q.acquire(fn)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	c := ex.q.acquire(ctx, fn)
 	if !ex.parked.Load() && ex.owner.Load() == goroutineID(c.idBuf[:]) {
 		ex.q.release(c)
 		return ex.callHere(fn)
-	}
-	if err := ctx.Err(); err != nil {
-		ex.q.release(c)
-		return err
 	}
 	if err := ex.pushed(ex.q.push(queuedCall{wait: c})); err != nil {
 		ex.q.release(c)

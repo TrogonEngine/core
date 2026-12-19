@@ -383,7 +383,9 @@ func (ev InputEvent) coalesces(prev InputEvent) bool {
 	case InputPointer, InputMotion, InputScroll:
 		return true
 	case InputAxis:
-		return ev.Device == prev.Device && ev.Code == prev.Code
+		// A neutral sample releases an axis blocked by UI capture. Preserve
+		// that edge even when replay assigns both sources the same tag.
+		return ev.Device == prev.Device && ev.Code == prev.Code && (prev.X != 0 || ev.X == 0)
 	}
 	return false
 }
@@ -393,7 +395,8 @@ func (ev InputEvent) coalesces(prev InputEvent) bool {
 //
 // Consecutive pointer, motion, scroll and same-axis events from one source
 // coalesce: motion and scrolling add up, a position or axis value replaces
-// the previous one. An 8 kHz mouse therefore queues one event per tick,
+// the previous one, except when moving an axis away from neutral.
+// An 8 kHz mouse therefore queues one event per tick,
 // not one per report.
 //
 // Push reports false and counts the event in [Input.Dropped] if ev is not

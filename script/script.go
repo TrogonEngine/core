@@ -38,6 +38,8 @@ func (m *Monitor) Sample() (Identity, uint64) {
 }
 
 type Scheduler struct {
+	driver           *Driver // owns every coroutine switch once bound
+	onDriver         bool    // nested calls from scripts must stay on the worker
 	captureStack     bool
 	Monitor          *Monitor
 	alive            func(uuid.UUID) bool
@@ -104,6 +106,10 @@ func (s *Scheduler) Kill(id ID) {
 	if r == nil {
 		return
 	}
+	if s.driver != nil && !s.onDriver {
+		s.driver.call(request{s: s, kill: id})
+		return
+	}
 	delete(s.byID, id)
 	r.dead = true
 	if s.active.Load() == &r.Identity {
@@ -115,6 +121,10 @@ func (s *Scheduler) Kill(id ID) {
 }
 
 func (s *Scheduler) Tick(tick uint64) {
+	if s.driver != nil && !s.onDriver {
+		s.driver.Tick(s, tick)
+		return
+	}
 	if s.running || s.closing || tick <= s.now {
 		panic("script: non-sequential resume")
 	}
@@ -189,6 +199,10 @@ func (s *Scheduler) resume(r *routine) {
 
 // Close stops every coroutine before the world releases its resources.
 func (s *Scheduler) Close() {
+	if s.driver != nil && !s.onDriver && !s.closing {
+		s.driver.Stop(s)
+		return
+	}
 	if s.running {
 		panic("script: close during resume")
 	}

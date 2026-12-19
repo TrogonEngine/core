@@ -183,13 +183,23 @@ func (a *App) Start() error {
 // non-zero status, releasing nothing more.
 //
 // Shutdown on an App that never started, failed to start, or is already shut
-// down does nothing and returns nil. Calling it from inside a lifecycle method
-// fails with [ErrLifecycle].
+// down does nothing and returns nil. A system may request shutdown: after
+// the current system returns no further systems run. The enclosing stage
+// or update completes shutdown and returns [ErrLifecycle] joined with any
+// shutdown error. Other frame, world and lifecycle callbacks cannot shut
+// down the app. Use [App.RequestQuit] to exit between frames.
 func (a *App) Shutdown() error {
 	switch a.state {
 	case stateNew, stateStopped, stateFailed:
 		return nil
 	case stateRunning:
+		if a.sched.active.Load() && a.sim.callbacks == 0 {
+			a.sched.shutdown = true
+			return nil
+		}
+		if a.frame.updating || a.sim.callbacks != 0 {
+			return fmt.Errorf("%w: Shutdown during dispatch", ErrLifecycle)
+		}
 	default:
 		return fmt.Errorf("%w: Shutdown called on a %s app", ErrLifecycle, a.state)
 	}

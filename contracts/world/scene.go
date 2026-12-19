@@ -394,7 +394,7 @@ func (w *sceneWriter) instance(in *Instance) {
 			w.raw(", \"value\": ")
 			if o.Raw != nil {
 				v := o.Raw.Clone()
-				if err := v.Canonicalize(); err != nil {
+				if err := v.Canonicalize(jsontext.CanonicalizeRawInts(false)); err != nil {
 					w.fail(fmt.Errorf("%w: %w", ErrScene, err))
 					return
 				}
@@ -442,7 +442,7 @@ func (w *sceneWriter) instance(in *Instance) {
 // under prefix.
 func (w *sceneWriter) rawValue(v jsontext.Value, prefix string) {
 	v = v.Clone()
-	if err := v.Canonicalize(); err != nil {
+	if err := v.Canonicalize(jsontext.CanonicalizeRawInts(false)); err != nil {
 		w.fail(fmt.Errorf("%w: %w", ErrScene, err))
 		return
 	}
@@ -623,7 +623,8 @@ func decodeComponent(types *Types, name string, raw jsontext.Value) (SceneCompon
 	ct, ok := types.ByName(name)
 	if !ok {
 		v := raw.Clone()
-		if err := v.Canonicalize(); err != nil {
+		// Opaque components may store exact uint64 values such as generation seeds.
+		if err := v.Canonicalize(jsontext.CanonicalizeRawInts(false)); err != nil {
 			return SceneComponent{}, fmt.Errorf("component %q: %w", name, err)
 		}
 		return SceneComponent{Name: name, Raw: v}, nil

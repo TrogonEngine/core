@@ -245,19 +245,20 @@ func (x *expander) instance(in *Instance, path []uuid.UUID) ([]SceneEntity, erro
 	for i := range es {
 		e := &es[i]
 		par := parentOf(e)
+		externalParent := false
 		if par != (uuid.UUID{}) && !inSet(par) && !added[par] {
 			x.diags = append(x.diags, Diagnostic{Kind: "rehomed", Instance: in.ID, Entity: e.ID, Detail: "parent " + par.String() + " is not in the prefab"})
 			to := root
 			if to == (uuid.UUID{}) && added[e.ID] {
 				// The instance root is gone too: an added entity hangs
 				// from the instance's parent, as the prefab's roots do.
-				to = in.Parent
+				externalParent = true
 			}
 			setParent(e, to)
 			par = to
 		}
 		if !added[e.ID] && par == (uuid.UUID{}) && in.Parent != (uuid.UUID{}) {
-			setParent(e, in.Parent)
+			externalParent = true
 		}
 		if !added[e.ID] {
 			e.ID = SubID(in.ID, e.ID)
@@ -279,6 +280,11 @@ func (x *expander) instance(in *Instance, path []uuid.UUID) ([]SceneEntity, erro
 				}
 				c.Fields[k].Value = v
 			}
+		}
+		// The instance parent is already in scene space. It can share a
+		// UUID with a prefab entity and must never pass through RemapUUIDs.
+		if externalParent {
+			setParent(e, in.Parent)
 		}
 	}
 	return es, nil
@@ -394,7 +400,7 @@ func decodeInstance(types *Types, di *DocInstance) (Instance, error) {
 		}
 		if fs == nil {
 			raw := do.Value.Clone()
-			if err := raw.Canonicalize(); err != nil {
+			if err := raw.Canonicalize(jsontext.CanonicalizeRawInts(false)); err != nil {
 				return in, fmt.Errorf("%w: instance %s override: %w", ErrScene, in.ID, err)
 			}
 			o.Raw = raw

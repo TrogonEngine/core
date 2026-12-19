@@ -208,3 +208,72 @@ func TestStepOnlyInput(t *testing.T) {
 		t.Error("an event queued before the restore applied after it")
 	}
 }
+
+func TestCheckpointRestoresPendingCommandsAndLocalTicks(t *testing.T) {
+	st := newStore(entA)
+	app, w := stepOnlyApp(t, st)
+	if err := w.AddStateHashSource("store", func(h *core.StateHasher) { h.Value(st.fields[ref(entA, fHealth)]) }); err != nil {
+		t.Fatal(err)
+	}
+	stepApp(t, app, 10)
+	b := w.Commands()
+	var ticks []uint64
+	b.OnResult(func(r *core.BatchResult) {
+		if r.Err != nil {
+			t.Error(r.Err)
+		}
+		ticks = append(ticks, r.Tick)
+	})
+	submit := func(tick uint64, value float32) {
+		t.Helper()
+		if _, err := b.Submit(&core.Batch{Author: agent, Tick: tick, Commands: []core.Command{
+			core.SetField(entA, bodyID, fHealth, core.Float32Value(value)),
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	empty, err := w.CheckpointResources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	submit(2, 17)
+	submit(1, 13)
+	withBatches, err := w.CheckpointResources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.RestoreResources(empty); err != nil {
+		t.Fatal(err)
+	}
+	if b.Pending() != 0 {
+		t.Fatalf("discarded timeline left %d batches", b.Pending())
+	}
+	var hashes [2]uint64
+	for replay := range 2 {
+		submit(3, 99)
+		if err := w.RestoreResources(withBatches); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.SetTick(0); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.RequestTicks(2); err != nil {
+			t.Fatal(err)
+		}
+		ticks = ticks[:0]
+		for i, want := range []float32{13, 17} {
+			stepApp(t, app, 1)
+			if len(ticks) != i+1 || ticks[i] != uint64(i+1) || st.fields[ref(entA, fHealth)].Float32() != want {
+				t.Fatalf("world tick %d, result ticks %v, state %v", w.Tick(), ticks, st.fields)
+			}
+			if replay == 0 {
+				hashes[i] = w.StateHash()
+			} else if w.StateHash() != hashes[i] {
+				t.Fatalf("different state hash at tick %d after replay", w.Tick())
+			}
+		}
+		if b.Pending() != 0 {
+			t.Errorf("future submission was retained")
+		}
+	}
+}

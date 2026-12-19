@@ -363,3 +363,11 @@ func FuzzParseScene(f *testing.F) {
 		}
 	})
 }
+
+func TestOpaqueComponentKeepsExactIntegers(t *testing.T) {
+	data := []byte(`{"schema_version":1,"entities":[{"id":"605d5733-5305-8f06-ac0d-941349190ef3","components":{"procedural.graph":{"seed":18446744073709551615}}}]}`)
+	out := mustMarshal(t, mustParse(t, data, nil))
+	if !bytes.Contains(out, []byte("18446744073709551615")) {
+		t.Fatalf("lost seed precision: %s", out)
+	}
+}

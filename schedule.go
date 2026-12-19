@@ -29,11 +29,12 @@ type sysNode struct {
 // schedule is the built, immutable plan for running systems: one canonical
 // serial order per stage. Only the running flags change after it is built.
 type schedule struct {
-	stages  [stageCount][]sysNode
-	hash    uint64
-	running bool // a stage is running, or a system panicked and never returned
-	// active mirrors running for other goroutines: App.Do reads it to
-	// decide whether its caller might be a system.
+	stages   [stageCount][]sysNode
+	hash     uint64
+	running  bool // a stage is running, or a system panicked and never returned
+	shutdown bool // a system requested teardown after it returns
+	// active is cleared even after a panic. Shutdown uses it to tell a
+	// poisoned stage from an active one. App.Do checks it across goroutines.
 	active atomic.Bool
 	// observer, if set, is told when each system starts and ends.
 	observer SystemObserver
@@ -133,6 +134,7 @@ func (a *App) SetAccessChecks(on bool) error {
 //
 // It allocates nothing itself. It fails with [ErrLifecycle] unless the App is
 // running, and with [ErrInvalidStage] for a stage that does not exist.
+// A request for [App.Shutdown] stops the stage and returns [ErrLifecycle].
 //
 // A panic in a system propagates unchanged: programmer errors panic, per the
 // error policy. The schedule is then poisoned, because the world may be torn:
@@ -149,25 +151,47 @@ func (a *App) RunStage(stage Stage) error {
 	if s.running {
 		return fmt.Errorf("%w: RunStage(%s) called from inside a system, or after a system panicked", ErrLifecycle, stage)
 	}
+	if s.shutdown {
+		return fmt.Errorf("%w: shutdown requested", ErrLifecycle)
+	}
 	s.running = true
+	s.run(stage)
+	s.running = false
+	if s.shutdown {
+		err := fmt.Errorf("%w: system requested shutdown", ErrLifecycle)
+		if a.frame.updating {
+			return err // let the tick driver unwind before releasing resources
+		}
+		return errors.Join(err, a.Shutdown())
+	}
+	return nil
+}
+
+func (s *schedule) run(stage Stage) {
 	s.active.Store(true)
+	defer s.active.Store(false)
 	nodes := s.stages[stage]
 	if o := s.observer; o != nil {
 		for i := range nodes {
 			n := &nodes[i]
 			o.SystemStart(&n.ctx)
-			callSystem(n.run, &n.ctx)
+			if !s.shutdown {
+				callSystem(n.run, &n.ctx)
+			}
 			o.SystemEnd(&n.ctx)
+			if s.shutdown {
+				break
+			}
 		}
 	} else {
 		for i := range nodes {
 			n := &nodes[i]
 			callSystem(n.run, &n.ctx)
+			if s.shutdown {
+				break
+			}
 		}
 	}
-	s.running = false
-	s.active.Store(false)
-	return nil
 }
 
 // SystemCount returns the number of systems in the built schedule, across

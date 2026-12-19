@@ -97,7 +97,7 @@ func (q *DoQueue) Do(ctx context.Context, fn func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	c := q.q.acquire(fn)
+	c := q.q.acquire(ctx, fn)
 	if q.draining.Load() && q.drainer.Load() == goroutineID(c.idBuf[:]) {
 		q.q.release(c)
 		panic(fmt.Errorf("%w: a thunk cannot wait for another thunk; use Post", ErrDoDeadlock))

@@ -1,8 +1,8 @@
-# Trogon Core
+# Run a simulation with Core
 
 The runtime under every other Trogon module: the app and its plugins, the fixed-tick clock, the system scheduler, worlds and entities, scripts and replay. It opens no window and draws nothing.
 
-[Documentation](https://trogonengine.github.io/docs/core/) · [All modules](https://trogonengine.github.io/docs/#modules) · [Changelog](CHANGELOG.md)
+[Documentation](https://trogonengine.github.io/docs/core/) · [All modules](https://trogonengine.github.io/docs/modules/) · [Changelog](https://trogonengine.github.io/docs/changelogs/core/)
 
 ## Install
 
@@ -72,7 +72,7 @@ It prints `ding at tick 60` and `ding at tick 120` at the default tick rate. The
 The [clock](clock.go) defaults to 60 ticks per second and a catch-up limit of four ticks per frame. Change these defaults with [`App.SetFrameConfig`](frame.go) before `Start`. Use the same tick rate when recording and replaying.
 
 - For real-time play, pass elapsed time to `App.Frame`. Check `Clock.Dropped()` for simulation time discarded by the catch-up limit.
-- For exact steps, pause the clock and call `RequestTicks(n)`. The clock ignores elapsed time while processing the queue. `RequestedTicks()` reports how many ticks remain queued. The [engine guide](https://trogonengine.github.io/docs/guide/#first-program) uses one tick per frame to simulate a falling crate.
+- For exact steps, pause the clock and call `RequestTicks(n)`. The clock ignores elapsed time while processing the queue. `RequestedTicks()` reports how many ticks remain queued. The [engine guide](https://trogonengine.github.io/docs/tutorials/first-program/) uses one tick per frame to simulate a falling crate.
 - A custom [`TickDriver`](frame.go) receives the number of ticks due after `PreUpdate` and chooses how many to run. A networked game can wait for input or restore a checkpoint and simulate ticks again.
 
 Run the [counter example](example_test.go) from this repository. It requests six ticks. With the default driver, the first frame runs four and leaves two for the next frame.
@@ -138,6 +138,6 @@ GOWORK=off CGO_ENABLED=0 go test -short ./...
 
 ## Releases and license
 
-Trogon is before 1.0, so a release can change an API or a file format in place. Each module has its own [version](VERSION) and tag. The [SDK](https://github.com/TrogonEngine/trogon) tests updates before it adopts them. See the [release policy](https://github.com/TrogonEngine/trogon/blob/main/docs/versions.md).
+Trogon is before 1.0, so a release can change an API or a file format in place. Each module has its own [version](VERSION) and tag. The [SDK](https://trogonengine.github.io/docs/trogon/) tests updates before it adopts them. See the [release policy](https://trogonengine.github.io/docs/trogon/versions/).
 
 No license has been chosen for this module yet.
